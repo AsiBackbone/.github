@@ -1,0 +1,10 @@
+{
+  "mode": "report-only",
+  "futureEnforcement": {
+    "enabled": false,
+    "minimumRisk": "Medium",
+    "newFindingsOnly": true,
+    "activationCondition": "Enable only after a maintainer has reviewed and recorded the initial baseline triage."
+  },
+  "suppressions": []
+}

@@ -1,0 +1,107 @@
+name: Passive OWASP ZAP review
+
+# ZAP 2.17.0 stable, monthly image rebuild published 2026-11-03.
+# Findings are report-only until a maintainer reviews and records the baseline.
+on:
+  workflow_dispatch:
+  schedule:
+    # Monthly on the first Wednesday at 14:23 UTC.
+    - cron: '23 14 1-7 * 3'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: passive-zap-review
+  cancel-in-progress: false
+
+env:
+  ZAP_IMAGE: ghcr.io/zaproxy/zaproxy@sha256:9624669db72f54d86c4b46a7064518bd9bf79d8c61a4c31befa9923489f328af
+  ZAP_VERSION: 2.17.0
+
+jobs:
+  scan:
+    name: Scan published sites passively
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Validate passive-only configuration
+        shell: pwsh
+        run: ./scripts/Test-PassiveZapConfiguration.ps1
+
+      - name: Run sequential passive scans
+        id: scan
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p reports
+          overall_status=0
+          target_count="$(jq '.targets | length' zap/targets.json)"
+          target_index=0
+
+          while IFS= read -r target; do
+            target_index=$((target_index + 1))
+            target_id="$(jq -r '.id' <<<"$target")"
+            target_name="$(jq -r '.name' <<<"$target")"
+            target_url="$(jq -r '.url' <<<"$target")"
+            target_include_regex="$(jq -r '.includeRegex' <<<"$target")"
+            target_exclude_regex="$(jq -r '.excludeRegex' <<<"$target")"
+            report_directory="reports/$target_id"
+            mkdir -p "$report_directory"
+            started_at="$(date --utc +'%Y-%m-%dT%H:%M:%SZ')"
+
+            set +e
+            timeout --signal=TERM --kill-after=30s 7m docker run --rm \
+              --user "$(id -u):$(id -g)" \
+              --env HOME=/tmp/zap-home \
+              --env "TARGET_ID=$target_id" \
+              --env "TARGET_NAME=$target_name" \
+              --env "TARGET_URL=$target_url" \
+              --env "TARGET_INCLUDE_REGEX=$target_include_regex" \
+              --env "TARGET_EXCLUDE_REGEX=$target_exclude_regex" \
+              --volume "$PWD:/zap/wrk/:rw" \
+              "$ZAP_IMAGE" zap.sh -cmd -autorun /zap/wrk/zap/passive-baseline.yaml \
+              2>&1 | tee "$report_directory/scan.log"
+            scan_status=${PIPESTATUS[0]}
+            set -e
+
+            finished_at="$(date --utc +'%Y-%m-%dT%H:%M:%SZ')"
+            jq -n \
+              --arg startedAt "$started_at" \
+              --arg finishedAt "$finished_at" \
+              --arg target "$target_url" \
+              --arg revision "$GITHUB_SHA" \
+              --arg scannerImage "$ZAP_IMAGE" \
+              --arg scannerVersion "$ZAP_VERSION" \
+              --argjson exitCode "$scan_status" \
+              '{scanStartedUtc:$startedAt,scanFinishedUtc:$finishedAt,target:$target,revision:$revision,scannerImage:$scannerImage,scannerVersion:$scannerVersion,exitCode:$exitCode}' \
+              > "$report_directory/metadata.json"
+
+            if (( scan_status != 0 )); then
+              overall_status=1
+            fi
+            if (( target_index < target_count )); then
+              pwsh -NoProfile -Command 'Start-Sleep -Seconds 20'
+            fi
+          done < <(jq -c '.targets[]' zap/targets.json)
+
+          exit "$overall_status"
+
+      - name: Create consolidated summary
+        if: always()
+        shell: pwsh
+        run: ./scripts/Write-PassiveZapSummary.ps1
+
+      - name: Upload short-lived reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: passive-zap-reports-${{ github.run_id }}
+          path: reports/
+          if-no-files-found: error
+          retention-days: 3

@@ -30,6 +30,14 @@ jobs:
         shell: pwsh
         run: ./scripts/Test-PublishedSites.ps1 -SelfTest
 
+      - name: Validate passive ZAP configuration
+        shell: pwsh
+        run: ./scripts/Test-PassiveZapConfiguration.ps1
+
+      - name: Test passive ZAP configuration validator
+        shell: pwsh
+        run: ./scripts/Test-PassiveZapConfiguration.ps1 -SelfTest
+
       - name: Test strict DocFX build conformance validator
         shell: pwsh
         run: ./scripts/Test-DocFxStrictBuilds.ps1 -SelfTest
