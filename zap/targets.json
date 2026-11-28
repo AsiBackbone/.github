@@ -1,0 +1,39 @@
+{
+  "targets": [
+    {
+      "id": "landing",
+      "name": "Organization landing page",
+      "url": "https://asibackbone.github.io/",
+      "includeRegex": "^https://asibackbone\\.github\\.io/.*$",
+      "excludeRegex": "^(?!https://asibackbone\\.github\\.io/).*$"
+    },
+    {
+      "id": "learning",
+      "name": "Learning documentation",
+      "url": "https://asibackbone.github.io/Learning/",
+      "includeRegex": "^https://asibackbone\\.github\\.io/Learning/.*$",
+      "excludeRegex": "^(?!https://asibackbone\\.github\\.io/Learning/).*$"
+    },
+    {
+      "id": "framework",
+      "name": "AsiBackbone documentation",
+      "url": "https://asibackbone.github.io/AsiBackbone/",
+      "includeRegex": "^https://asibackbone\\.github\\.io/AsiBackbone/.*$",
+      "excludeRegex": "^(?!https://asibackbone\\.github\\.io/AsiBackbone/).*$"
+    },
+    {
+      "id": "template",
+      "name": ".NET Core Application Template documentation",
+      "url": "https://asibackbone.github.io/NetCoreApplicationTemplate/",
+      "includeRegex": "^https://asibackbone\\.github\\.io/NetCoreApplicationTemplate/.*$",
+      "excludeRegex": "^(?!https://asibackbone\\.github\\.io/NetCoreApplicationTemplate/).*$"
+    },
+    {
+      "id": "reference",
+      "name": "Reference Application documentation",
+      "url": "https://asibackbone.github.io/ReferenceApplication/",
+      "includeRegex": "^https://asibackbone\\.github\\.io/ReferenceApplication/.*$",
+      "excludeRegex": "^(?!https://asibackbone\\.github\\.io/ReferenceApplication/).*$"
+    }
+  ]
+}

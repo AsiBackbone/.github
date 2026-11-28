@@ -5,6 +5,7 @@ Thumbs.db
 # Editors and IDEs
 .idea/
 .vs/
+reports/
 .vscode/
 *.suo
 *.user
