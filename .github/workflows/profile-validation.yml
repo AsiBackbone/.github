@@ -42,6 +42,10 @@ jobs:
         shell: pwsh
         run: ./scripts/Test-PassiveZapRequests.ps1 -SelfTest
 
+      - name: Test passive ZAP baseline enforcement
+        shell: pwsh
+        run: ./scripts/Test-PassiveZapFindings.ps1 -SelfTest
+
       - name: Test strict DocFX build conformance validator
         shell: pwsh
         run: ./scripts/Test-DocFxStrictBuilds.ps1 -SelfTest

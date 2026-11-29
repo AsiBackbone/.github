@@ -60,7 +60,7 @@ foreach ($target in $targets) {
 $summary = @(
     '## Passive OWASP ZAP review'
     ''
-    'Report-only passive results. Detailed evidence is restricted to the short-lived workflow artifact; review it before public disclosure.'
+    'Passive results for all alerts, before baseline comparison. Detailed evidence is restricted to the short-lived workflow artifact; review it before public disclosure.'
     ''
 ) + $rows
 $summaryPath = Join-Path $ReportsPath 'summary.md'

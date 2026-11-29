@@ -18,9 +18,9 @@ A scheduled `Validate published documentation sites` workflow checks the deploye
 
 The monthly [passive published-site review](zap/README.md) uses a digest-pinned
 OWASP ZAP image to crawl the organization landing page and four documentation
-sites within exact, fail-closed scopes. It is report-only, never performs active
-attacks or form submission, and retains detailed reports briefly for private
-maintainer triage. It complements rather than replaces published-site validation.
+sites within exact, fail-closed scopes. It never performs active attacks or form
+submission, fails only on new Medium/High alerts not covered by the reviewed
+baseline, and retains detailed reports briefly for private maintainer triage. It complements rather than replaces published-site validation.
 
 The [ecosystem compatibility matrix](compatibility/README.md) is the organization's single source for which Learning, AsiBackbone, .NET Core Application Template, and Reference Application versions have been reviewed together, and on which .NET line. It is rendered from the versioned [`compatibility/ecosystem-compatibility.json`](compatibility/ecosystem-compatibility.json) manifest by `scripts/Test-CompatibilityMatrix.ps1`. The required `Validate organization profile` check rejects a malformed manifest, a matrix that no longer matches it, or a profile current-release statement that disagrees with it. A `Compatibility matrix validation` workflow checks every referenced tag and evidence file, and that every Reference Application release is recorded, on matrix pull requests and every week. Its release drift audit compares each project's current release in the matrix with the latest stable GitHub Release of the owning repository, and checks the release each published documentation site states, reporting deployment lag separately from real mismatches. Owning repositories link to the matrix rather than keeping their own copies.
 

@@ -21,6 +21,8 @@ function Test-TargetRequests {
     )
 
     $inventory = [System.Collections.Generic.List[object]]::new()
+    # A target's excludeRegex (for example, the documentation paths excluded from the landing crawl) is part of its boundary.
+    $excludeRegex = if ($Target.PSObject.Properties.Name -contains 'excludeRegex') { [string]$Target.excludeRegex } else { $null }
     $entries = @()
     if ($null -ne $Har -and $Har.PSObject.Properties.Name -contains 'log' -and $Har.log.PSObject.Properties.Name -contains 'entries') {
         $entries = @($Har.log.entries)
@@ -40,6 +42,9 @@ function Test-TargetRequests {
         if (-not $url.StartsWith($Target.url, [StringComparison]::Ordinal)) {
             $Failures.Add("$($Target.id) sent a request outside its intended origin and path: '$url'.")
         }
+        elseif ($excludeRegex -and [regex]::IsMatch($url, $excludeRegex)) {
+            $Failures.Add("$($Target.id) sent a request to an excluded path: '$url'.")
+        }
         $hasBody = $entry.request.PSObject.Properties.Name -contains 'postData' -and
             $null -ne $entry.request.postData -and
             $entry.request.postData.PSObject.Properties.Name -contains 'text' -and
@@ -56,6 +61,9 @@ function Test-TargetRequests {
     foreach ($siteTreeUrl in @($SiteTreeUrls)) {
         if (-not $siteTreeUrl.StartsWith($Target.url, [StringComparison]::Ordinal)) {
             $Failures.Add("$($Target.id) site tree contains an unauthorized node: '$siteTreeUrl'.")
+        }
+        elseif ($excludeRegex -and [regex]::IsMatch($siteTreeUrl, $excludeRegex)) {
+            $Failures.Add("$($Target.id) site tree contains an excluded node: '$siteTreeUrl'.")
         }
     }
     foreach ($siteTreeMethod in @($SiteTreeMethods)) {
@@ -102,6 +110,33 @@ if ($SelfTest) {
         'an unauthorized site-tree node' = $validHar.log.entries, @('https://asibackbone.github.io/Learning/', 'https://doi.org/')
         'an empty request history' = @(), $validTree
     }
+    $landing = [pscustomobject]@{
+        id = 'landing'
+        url = 'https://asibackbone.github.io/'
+        excludeRegex = '^(?!https://asibackbone\.github\.io/).*$|^https://asibackbone\.github\.io/(?:Learning|AsiBackbone|NetCoreApplicationTemplate|ReferenceApplication)/.*$'
+    }
+    $landingHar = [pscustomobject]@{ log = [pscustomobject]@{ entries = @(
+        [pscustomobject]@{ request = [pscustomobject]@{ method = 'GET'; url = 'https://asibackbone.github.io/' }; response = [pscustomobject]@{ status = 200 } }
+    ) } }
+    $landingFailures = [System.Collections.Generic.List[string]]::new()
+    $null = Test-TargetRequests -Target $landing -Har $landingHar -SiteTreeUrls @('https://asibackbone.github.io/', 'https://asibackbone.github.io/AsiBackbone') -Failures $landingFailures
+    if ($landingFailures.Count -ne 0) {
+        $selfTestFailures.Add("Self-test expected the landing fixture to pass: $($landingFailures -join '; ')")
+    }
+    $excludedRequest = [pscustomobject]@{ log = [pscustomobject]@{ entries = @(
+        [pscustomobject]@{ request = [pscustomobject]@{ method = 'GET'; url = 'https://asibackbone.github.io/Learning/index.html' }; response = [pscustomobject]@{ status = 200 } }
+    ) } }
+    $excludedRequestFailures = [System.Collections.Generic.List[string]]::new()
+    $null = Test-TargetRequests -Target $landing -Har $excludedRequest -SiteTreeUrls @('https://asibackbone.github.io/') -Failures $excludedRequestFailures
+    if ($excludedRequestFailures.Count -eq 0) {
+        $selfTestFailures.Add('Self-test expected a landing request to an excluded documentation path to fail closed.')
+    }
+    $excludedTreeFailures = [System.Collections.Generic.List[string]]::new()
+    $null = Test-TargetRequests -Target $landing -Har $landingHar -SiteTreeUrls @('https://asibackbone.github.io/', 'https://asibackbone.github.io/ReferenceApplication/') -Failures $excludedTreeFailures
+    if ($excludedTreeFailures.Count -eq 0) {
+        $selfTestFailures.Add('Self-test expected a landing site-tree node on an excluded documentation path to fail closed.')
+    }
+
     $postTreeFailures = [System.Collections.Generic.List[string]]::new()
     $null = Test-TargetRequests -Target $target -Har $validHar -SiteTreeUrls $validTree -SiteTreeMethods @('GET', 'POST') -Failures $postTreeFailures
     if ($postTreeFailures.Count -eq 0) {

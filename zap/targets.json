@@ -5,7 +5,7 @@
       "name": "Organization landing page",
       "url": "https://asibackbone.github.io/",
       "includeRegex": "^https://asibackbone\\.github\\.io/.*$",
-      "excludeRegex": "^(?!https://asibackbone\\.github\\.io/).*$"
+      "excludeRegex": "^(?!https://asibackbone\\.github\\.io/).*$|^https://asibackbone\\.github\\.io/(?:Learning|AsiBackbone|NetCoreApplicationTemplate|ReferenceApplication)/.*$"
     },
     {
       "id": "learning",

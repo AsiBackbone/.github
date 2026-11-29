@@ -8,12 +8,21 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $expectedTargets = [ordered]@{
-    landing = @('Organization landing page', 'https://asibackbone.github.io/', '^https://asibackbone\.github\.io/.*$', '^(?!https://asibackbone\.github\.io/).*$')
+    landing = @('Organization landing page', 'https://asibackbone.github.io/', '^https://asibackbone\.github\.io/.*$', '^(?!https://asibackbone\.github\.io/).*$|^https://asibackbone\.github\.io/(?:Learning|AsiBackbone|NetCoreApplicationTemplate|ReferenceApplication)/.*$')
     learning = @('Learning documentation', 'https://asibackbone.github.io/Learning/', '^https://asibackbone\.github\.io/Learning/.*$', '^(?!https://asibackbone\.github\.io/Learning/).*$')
     framework = @('AsiBackbone documentation', 'https://asibackbone.github.io/AsiBackbone/', '^https://asibackbone\.github\.io/AsiBackbone/.*$', '^(?!https://asibackbone\.github\.io/AsiBackbone/).*$')
     template = @('.NET Core Application Template documentation', 'https://asibackbone.github.io/NetCoreApplicationTemplate/', '^https://asibackbone\.github\.io/NetCoreApplicationTemplate/.*$', '^(?!https://asibackbone\.github\.io/NetCoreApplicationTemplate/).*$')
     reference = @('Reference Application documentation', 'https://asibackbone.github.io/ReferenceApplication/', '^https://asibackbone\.github\.io/ReferenceApplication/.*$', '^(?!https://asibackbone\.github\.io/ReferenceApplication/).*$')
 }
+
+$approvedOwners = @(
+    'AsiBackbone/.github'
+    'AsiBackbone/asibackbone.github.io'
+    'AsiBackbone/Learning'
+    'AsiBackbone/AsiBackbone'
+    'AsiBackbone/NetCoreApplicationTemplate'
+    'AsiBackbone/ReferenceApplication'
+)
 
 function Test-TargetManifest {
     param([object]$Manifest, [System.Collections.Generic.List[string]]$Failures)
@@ -82,16 +91,101 @@ function Test-AutomationPlan {
 function Test-Dispositions {
     param([object]$Dispositions, [System.Collections.Generic.List[string]]$Failures)
 
-    if ($Dispositions.mode -cne 'report-only' -or $Dispositions.futureEnforcement.enabled -ne $false) {
-        $Failures.Add('zap/baseline-dispositions.json must remain report-only until reviewed baseline triage is recorded.')
+    $enforcing = $Dispositions.mode -ceq 'enforce'
+    if (-not $enforcing -and $Dispositions.mode -cne 'report-only') {
+        $Failures.Add("zap/baseline-dispositions.json mode must be 'report-only' or 'enforce'; found '$($Dispositions.mode)'.")
+    }
+    if ($Dispositions.futureEnforcement.enabled -ne $enforcing) {
+        $Failures.Add("futureEnforcement.enabled must be true exactly when mode is 'enforce'.")
     }
     if ($Dispositions.futureEnforcement.minimumRisk -cne 'Medium' -or $Dispositions.futureEnforcement.newFindingsOnly -ne $true) {
-        $Failures.Add('Future enforcement must be limited to new unsuppressed Medium/High findings.')
+        $Failures.Add('Enforcement must be limited to new unsuppressed Medium/High findings.')
     }
-    foreach ($suppression in @($Dispositions.suppressions)) {
-        foreach ($property in @('ruleId', 'urlRegex', 'rationale', 'owner', 'reviewCondition')) {
-            if (-not ($suppression.PSObject.Properties.Name -contains $property) -or [string]::IsNullOrWhiteSpace($suppression.$property)) {
-                $Failures.Add("Every suppression must provide $property.")
+
+    $suppressions = @($Dispositions.suppressions)
+    if ($enforcing) {
+        $review = if ($Dispositions.PSObject.Properties.Name -contains 'baselineReview') { $Dispositions.baselineReview } else { $null }
+        foreach ($property in @('issue', 'sourceRun', 'scannerVersion', 'reviewedUtc')) {
+            if ($null -eq $review -or -not ($review.PSObject.Properties.Name -contains $property) -or [string]::IsNullOrWhiteSpace($review.$property)) {
+                $Failures.Add("Enforcement requires a recorded baseline review with $property.")
+            }
+        }
+        if ($suppressions.Count -eq 0) {
+            $Failures.Add('Enforcement requires the reviewed baseline dispositions to be recorded.')
+        }
+    }
+
+    $originPrefix = '^https://asibackbone\.github\.io/'
+    $originWide = '^https://asibackbone\.github\.io/.*$'
+    $ids = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    foreach ($suppression in $suppressions) {
+        $names = @($suppression.PSObject.Properties.Name)
+        $label = if ($names -contains 'id') { $suppression.id } else { '(unnamed)' }
+        foreach ($property in @('id', 'ruleId', 'ruleName', 'risk', 'disposition', 'urlRegex', 'rationale', 'owner', 'reviewCondition')) {
+            if (-not ($names -contains $property) -or [string]::IsNullOrWhiteSpace([string]$suppression.$property)) {
+                $Failures.Add("Suppression '$label' must provide $property.")
+            }
+        }
+        if ($names -contains 'id' -and -not $ids.Add([string]$suppression.id)) {
+            $Failures.Add("Suppression id '$label' is not unique.")
+        }
+        if ($names -contains 'ruleId' -and [string]$suppression.ruleId -notmatch '^\d+$') {
+            $Failures.Add("Suppression '$label' must name a numeric ZAP rule id.")
+        }
+        if ($names -contains 'risk' -and @('High', 'Medium', 'Low', 'Informational') -cnotcontains $suppression.risk) {
+            $Failures.Add("Suppression '$label' has unknown risk '$($suppression.risk)'.")
+        }
+        if ($names -contains 'owner' -and $approvedOwners -cnotcontains $suppression.owner) {
+            $Failures.Add("Suppression '$label' names unapproved owner '$($suppression.owner)'.")
+        }
+
+        foreach ($regexProperty in @('urlRegex', 'evidenceRegex')) {
+            if ($names -contains $regexProperty) {
+                try { $null = [regex]::new([string]$suppression.$regexProperty) }
+                catch { $Failures.Add("Suppression '$label' has an invalid $regexProperty.") }
+            }
+        }
+        if ($names -contains 'urlRegex') {
+            $urlRegex = [string]$suppression.urlRegex
+            if (-not $urlRegex.StartsWith($originPrefix, [StringComparison]::Ordinal) -or -not $urlRegex.EndsWith('$', [StringComparison]::Ordinal)) {
+                $Failures.Add("Suppression '$label' urlRegex must be anchored to the published origin and end with `$.")
+            }
+        }
+        if ($names -contains 'httpStatus' -and ($suppression.httpStatus -isnot [long] -and $suppression.httpStatus -isnot [int])) {
+            $Failures.Add("Suppression '$label' httpStatus must be an integer.")
+        }
+
+        # Only GitHub Pages platform behavior may span the whole origin; content dispositions must name the evidence they accept.
+        switch -CaseSensitive ([string]$suppression.disposition) {
+            'platform-behavior' {
+                if ([string]$suppression.owner -cne 'AsiBackbone/.github') {
+                    $Failures.Add("Platform-behavior suppression '$label' must be owned by AsiBackbone/.github, which owns shared-origin publication policy.")
+                }
+                if ([string]$suppression.rationale -notmatch 'GitHub Pages') {
+                    $Failures.Add("Platform-behavior suppression '$label' must explain the GitHub Pages behavior it records.")
+                }
+                if ([string]$suppression.rationale -match '(?i)\b(?:fixed|remediated|resolved)\b') {
+                    $Failures.Add("Platform-behavior suppression '$label' must not describe GitHub Pages behavior as a source fix.")
+                }
+            }
+            'false-positive' {
+                if (-not ($names -contains 'evidenceRegex') -or [string]::IsNullOrWhiteSpace([string]$suppression.evidenceRegex)) {
+                    $Failures.Add("False-positive suppression '$label' must constrain the accepted evidence with evidenceRegex.")
+                }
+                if ($names -contains 'urlRegex' -and [string]$suppression.urlRegex -ceq $originWide) {
+                    $Failures.Add("False-positive suppression '$label' must not span the whole origin.")
+                }
+            }
+            'expected-behavior' {
+                if ($names -contains 'urlRegex' -and [string]$suppression.urlRegex -ceq $originWide) {
+                    $Failures.Add("Expected-behavior suppression '$label' must not span the whole origin.")
+                }
+                if ($suppression.risk -cin @('High', 'Medium')) {
+                    $Failures.Add("Expected-behavior suppression '$label' may only cover Low or Informational alerts.")
+                }
+            }
+            default {
+                $Failures.Add("Suppression '$label' has unknown disposition '$($suppression.disposition)'.")
             }
         }
     }
@@ -108,7 +202,8 @@ function Test-Workflow {
         'Start-Sleep -Seconds 20', 'retention-days: 3',
         './scripts/Test-PassiveZapConfiguration.ps1', 'zap/targets.json',
         'zap/passive-baseline.yaml', 'Write-PassiveZapSummary.ps1',
-        'zap.sh -cmd -silent -dir /tmp/zap-home -autorun', 'envsubst', './scripts/Test-PassiveZapRequests.ps1'
+        'zap.sh -cmd -silent -dir /tmp/zap-home -autorun', 'envsubst', './scripts/Test-PassiveZapRequests.ps1',
+        './scripts/Test-PassiveZapFindings.ps1'
     )
     foreach ($text in $required) {
         if (-not $Workflow.Contains($text, [StringComparison]::Ordinal)) {
@@ -169,6 +264,40 @@ if ($SelfTest) {
     Test-AutomationPlan -Plan ($validPlan + "`n  - type: activeScan`n") -Failures $activeFailures
     if ($activeFailures.Count -eq 0) {
         $selfTestFailures.Add('Self-test expected an active-scan fixture to fail closed.')
+    }
+
+    $validDispositionsJson = Get-Content -Raw -LiteralPath (Join-Path $RepositoryRoot 'zap/baseline-dispositions.json')
+    $validDispositionFailures = [System.Collections.Generic.List[string]]::new()
+    Test-Dispositions -Dispositions ($validDispositionsJson | ConvertFrom-Json) -Failures $validDispositionFailures
+    if ($validDispositionFailures.Count -ne 0) {
+        $selfTestFailures.Add("Self-test expected the recorded dispositions to pass: $($validDispositionFailures -join '; ')")
+    }
+
+    $dispositionFixtures = [ordered]@{
+        'enforcement without enabling it' = { param($d) $d.futureEnforcement.enabled = $false }
+        'enforcement without a recorded review' = { param($d) $d.PSObject.Properties.Remove('baselineReview') }
+        'enforcement with no dispositions' = { param($d) $d.suppressions = @() }
+        'enforcement below Medium risk' = { param($d) $d.futureEnforcement.minimumRisk = 'Low' }
+        'a suppression without an owner' = { param($d) $d.suppressions[0].owner = '' }
+        'a suppression without a review condition' = { param($d) $d.suppressions[0].PSObject.Properties.Remove('reviewCondition') }
+        'an unapproved owner' = { param($d) $d.suppressions[0].owner = 'someone/else' }
+        'an off-origin urlRegex' = { param($d) $d.suppressions[0].urlRegex = '^https://example\.com/.*$' }
+        'an unanchored urlRegex' = { param($d) $d.suppressions[0].urlRegex = '.*' }
+        'a platform disposition claiming a source fix' = { param($d) $d.suppressions[0].rationale = 'GitHub Pages header fixed in source.' }
+        'a platform disposition without GitHub Pages rationale' = { param($d) $d.suppressions[0].rationale = 'Accepted.' }
+        'an origin-wide false positive' = { param($d) ($d.suppressions | Where-Object { $_.disposition -ceq 'false-positive' } | Select-Object -First 1).urlRegex = '^https://asibackbone\.github\.io/.*$' }
+        'a false positive without evidenceRegex' = { param($d) ($d.suppressions | Where-Object { $_.disposition -ceq 'false-positive' } | Select-Object -First 1).PSObject.Properties.Remove('evidenceRegex') }
+        'an unknown disposition' = { param($d) $d.suppressions[0].disposition = 'accepted' }
+        'a duplicate suppression id' = { param($d) $d.suppressions[1].id = $d.suppressions[0].id }
+    }
+    foreach ($fixture in $dispositionFixtures.GetEnumerator()) {
+        $mutated = $validDispositionsJson | ConvertFrom-Json
+        & $fixture.Value $mutated
+        $fixtureFailures = [System.Collections.Generic.List[string]]::new()
+        Test-Dispositions -Dispositions $mutated -Failures $fixtureFailures
+        if ($fixtureFailures.Count -eq 0) {
+            $selfTestFailures.Add("Self-test expected $($fixture.Key) to fail closed.")
+        }
     }
 
     if ($selfTestFailures.Count -gt 0) {
