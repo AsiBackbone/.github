@@ -16,6 +16,7 @@ function Test-TargetRequests {
         [object]$Target,
         [object]$Har,
         [string[]]$SiteTreeUrls,
+        [string[]]$SiteTreeMethods = @(),
         [System.Collections.Generic.List[string]]$Failures
     )
 
@@ -57,13 +58,26 @@ function Test-TargetRequests {
             $Failures.Add("$($Target.id) site tree contains an unauthorized node: '$siteTreeUrl'.")
         }
     }
+    foreach ($siteTreeMethod in @($SiteTreeMethods)) {
+        if ($allowedMethods -cnotcontains $siteTreeMethod) {
+            $Failures.Add("$($Target.id) site tree records non-read-only method '$siteTreeMethod'.")
+        }
+    }
 
     return , $inventory
 }
 
-function Read-SiteTreeUrls {
-    param([string]$Path)
-    return @(Get-Content -LiteralPath $Path | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne '' })
+function Read-SiteTreeValues {
+    param([string]$Path, [string]$Key)
+
+    # The sites-tree YAML export records each node's url and method; only those keys are needed.
+    $values = [System.Collections.Generic.List[string]]::new()
+    foreach ($line in Get-Content -LiteralPath $Path) {
+        if ($line -match "^\s*(?:-\s*)?$([regex]::Escape($Key)):\s*(?<value>.+?)\s*$") {
+            $values.Add($Matches.value.Trim('"', "'"))
+        }
+    }
+    return , $values.ToArray()
 }
 
 if ($SelfTest) {
@@ -87,6 +101,32 @@ if ($SelfTest) {
         'a request body' = @([pscustomobject]@{ request = [pscustomobject]@{ method = 'GET'; url = 'https://asibackbone.github.io/Learning/'; postData = [pscustomobject]@{ text = 'q=1' } }; response = [pscustomobject]@{ status = 200 } }), $validTree
         'an unauthorized site-tree node' = $validHar.log.entries, @('https://asibackbone.github.io/Learning/', 'https://doi.org/')
         'an empty request history' = @(), $validTree
+    }
+    $postTreeFailures = [System.Collections.Generic.List[string]]::new()
+    $null = Test-TargetRequests -Target $target -Har $validHar -SiteTreeUrls $validTree -SiteTreeMethods @('GET', 'POST') -Failures $postTreeFailures
+    if ($postTreeFailures.Count -eq 0) {
+        $selfTestFailures.Add('Self-test expected a site-tree POST node to fail closed.')
+    }
+
+    $yamlPath = Join-Path ([System.IO.Path]::GetTempPath()) "zap-site-tree-$([guid]::NewGuid()).yaml"
+    try {
+        @(
+            '- node: Sites'
+            '  children:'
+            '  - node: https://asibackbone.github.io'
+            '    children:'
+            '    - node: Learning'
+            '      url: "https://asibackbone.github.io/Learning/"'
+            '      method: GET'
+        ) | Set-Content -LiteralPath $yamlPath -Encoding utf8
+        $parsedUrls = Read-SiteTreeValues -Path $yamlPath -Key 'url'
+        $parsedMethods = Read-SiteTreeValues -Path $yamlPath -Key 'method'
+        if ($parsedUrls.Count -ne 1 -or $parsedUrls[0] -cne 'https://asibackbone.github.io/Learning/' -or $parsedMethods.Count -ne 1 -or $parsedMethods[0] -cne 'GET') {
+            $selfTestFailures.Add('Self-test expected the site-tree YAML fixture to parse one quoted GET node.')
+        }
+    }
+    finally {
+        Remove-Item -LiteralPath $yamlPath -ErrorAction SilentlyContinue
     }
     foreach ($fixture in $fixtures.GetEnumerator()) {
         $fixtureFailures = [System.Collections.Generic.List[string]]::new()
@@ -114,7 +154,7 @@ $rows.Add('| --- | ---: | ---: | --- | --- |')
 foreach ($target in $targets) {
     $targetDirectory = Join-Path $ReportsPath $target.id
     $harPath = Join-Path $targetDirectory 'request-history.har'
-    $siteTreePath = Join-Path $targetDirectory 'site-tree.txt'
+    $siteTreePath = Join-Path $targetDirectory 'site-tree.yaml'
     if (-not (Test-Path -LiteralPath $harPath -PathType Leaf) -or -not (Test-Path -LiteralPath $siteTreePath -PathType Leaf)) {
         $failures.Add("$($target.id) did not produce both request-history and site-tree exports.")
         $rows.Add("| $($target.name) | - | - | - | Incomplete |")
@@ -123,8 +163,9 @@ foreach ($target in $targets) {
 
     $targetFailures = [System.Collections.Generic.List[string]]::new()
     $har = Get-Content -Raw -LiteralPath $harPath | ConvertFrom-Json
-    $siteTreeUrls = Read-SiteTreeUrls -Path $siteTreePath
-    $inventory = Test-TargetRequests -Target $target -Har $har -SiteTreeUrls $siteTreeUrls -Failures $targetFailures
+    $siteTreeUrls = Read-SiteTreeValues -Path $siteTreePath -Key 'url'
+    $siteTreeMethods = Read-SiteTreeValues -Path $siteTreePath -Key 'method'
+    $inventory = Test-TargetRequests -Target $target -Har $har -SiteTreeUrls $siteTreeUrls -SiteTreeMethods $siteTreeMethods -Failures $targetFailures
 
     $inventory | ConvertTo-Json -Depth 4 -AsArray | Set-Content -LiteralPath (Join-Path $targetDirectory 'request-inventory.json') -Encoding utf8
     if (-not $KeepHar) {

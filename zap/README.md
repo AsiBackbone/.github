@@ -22,7 +22,7 @@ execution, and short retention. Change the validator together with any reviewed
 change to this boundary; do not weaken it merely to make a proposed plan pass.
 
 Each run also enforces the boundary from observed traffic, not only from
-configuration. The plan exports every target's request history and site tree,
+configuration. The plan exports every target's request history and YAML site tree,
 ZAP runs with `-silent` so it makes no update or call-home requests, and
 `scripts/Test-PassiveZapRequests.ps1` fails the run if any recorded request or
 site-tree node leaves the exact target origin and path, uses a method other than

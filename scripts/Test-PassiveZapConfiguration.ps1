@@ -57,7 +57,7 @@ function Test-AutomationPlan {
         'type: passiveScan-wait', 'template: traditional-json',
         'template: traditional-html', '${TARGET_INCLUDE_REGEX}',
         '${TARGET_EXCLUDE_REGEX}', 'maxDuration: 360', 'type: export',
-        'request-history.har', 'site-tree.txt'
+        'request-history.har', 'site-tree.yaml'
     )
     foreach ($text in $required) {
         if (-not $Plan.Contains($text, [StringComparison]::Ordinal)) {

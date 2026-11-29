@@ -55,9 +55,9 @@ jobs:
 
   - type: export
     parameters:
-      type: url
+      type: yaml
       source: sitestree
-      fileName: "/zap/wrk/reports/${TARGET_ID}/site-tree.txt"
+      fileName: "/zap/wrk/reports/${TARGET_ID}/site-tree.yaml"
 
   - type: report
     parameters:
