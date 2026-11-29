@@ -218,7 +218,7 @@ $summary = @(
     ''
     '### Request boundary'
     ''
-    'Every recorded request and site-tree node must stay on the exact target origin and path and use GET or HEAD without a body.'
+    'Every recorded request and site-tree node must stay on the exact target origin and path, outside the paths the target excludes, and use GET or HEAD without a body.'
     ''
 ) + $rows
 $summaryPath = Join-Path $ReportsPath 'request-boundary.md'
