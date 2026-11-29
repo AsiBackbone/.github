@@ -12,7 +12,10 @@ target runs separately and sequentially, with one spider thread, bounded crawl
 and passive-processing times, and a delay before the next target. The checked-in
 plan disables form processing and submission, cookies, authentication, robots
 and sitemap expansion, and all active/API/browser spiders. Its context includes
-only the exact `https://asibackbone.github.io` origin and the intended path.
+only the exact `https://asibackbone.github.io` origin and the intended path. The
+runner renders that plan per target with `envsubst` limited to the approved
+`TARGET_*` values from `targets.json`, fails if any placeholder remains, and
+keeps the rendered `automation-plan.yaml` with that target's reports.
 
 `scripts/Test-PassiveZapConfiguration.ps1` is the fail-closed contract. It
 requires all five canonical targets, rejects additions or changed scopes,
@@ -20,6 +23,17 @@ rejects state-changing methods and active-scan capabilities, and checks the
 workflow's permissions, trigger boundary, digest pin, timeouts, sequential
 execution, and short retention. Change the validator together with any reviewed
 change to this boundary; do not weaken it merely to make a proposed plan pass.
+
+Each run also enforces the boundary from observed traffic, not only from
+configuration. The plan exports every target's request history and YAML site tree,
+ZAP runs with `-silent` so it makes no update or call-home requests, and
+`scripts/Test-PassiveZapRequests.ps1` fails the run if any recorded request or
+site-tree node leaves the exact target origin and path, uses a method other than
+GET or HEAD, or carries a request body. The validator then reduces the history
+to a method/URL/status `request-inventory.json` and deletes the raw HAR so
+captured headers and bodies are not retained in the artifact. Its `-SelfTest`
+fixtures cover off-origin, off-path, state-changing, request-body, unauthorized
+site-tree, and empty-history cases.
 
 The scanner is the official ZAP 2.17.0 stable image, monthly rebuild dated
 2026-11-03, pinned to the multi-platform digest recorded in the workflow. The

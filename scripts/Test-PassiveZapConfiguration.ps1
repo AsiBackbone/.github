@@ -56,7 +56,8 @@ function Test-AutomationPlan {
         'parseRobotsTxt: false', 'parseSitemapXml: false', 'threadCount: 1',
         'type: passiveScan-wait', 'template: traditional-json',
         'template: traditional-html', '${TARGET_INCLUDE_REGEX}',
-        '${TARGET_EXCLUDE_REGEX}', 'maxDuration: 360'
+        '${TARGET_EXCLUDE_REGEX}', 'maxDuration: 360', 'type: export',
+        'request-history.har', 'site-tree.yaml'
     )
     foreach ($text in $required) {
         if (-not $Plan.Contains($text, [StringComparison]::Ordinal)) {
@@ -106,7 +107,8 @@ function Test-Workflow {
         '--user "$(id -u):$(id -g)"', '--env HOME=/tmp/zap-home',
         'Start-Sleep -Seconds 20', 'retention-days: 3',
         './scripts/Test-PassiveZapConfiguration.ps1', 'zap/targets.json',
-        'zap/passive-baseline.yaml', 'Write-PassiveZapSummary.ps1'
+        'zap/passive-baseline.yaml', 'Write-PassiveZapSummary.ps1',
+        'zap.sh -cmd -silent -dir /tmp/zap-home -autorun', 'envsubst', './scripts/Test-PassiveZapRequests.ps1'
     )
     foreach ($text in $required) {
         if (-not $Workflow.Contains($text, [StringComparison]::Ordinal)) {

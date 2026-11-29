@@ -54,18 +54,26 @@ jobs:
             report_directory="reports/$target_id"
             mkdir -p "$report_directory"
             started_at="$(date --utc +'%Y-%m-%dT%H:%M:%SZ')"
+            plan_path="$report_directory/automation-plan.yaml"
+
+            # Render only the approved target variables; fail closed if any placeholder survives.
+            # shellcheck disable=SC2016 # envsubst needs the literal variable list.
+            TARGET_ID="$target_id" TARGET_NAME="$target_name" TARGET_URL="$target_url" \
+              TARGET_INCLUDE_REGEX="$target_include_regex" TARGET_EXCLUDE_REGEX="$target_exclude_regex" \
+              envsubst '${TARGET_ID} ${TARGET_NAME} ${TARGET_URL} ${TARGET_INCLUDE_REGEX} ${TARGET_EXCLUDE_REGEX}' \
+              < zap/passive-baseline.yaml > "$plan_path"
+            # shellcheck disable=SC2016 # Search for a literal placeholder opener.
+            if grep -qF '${' "$plan_path"; then
+              echo "::error::Rendered plan for $target_id still contains a placeholder."
+              exit 1
+            fi
 
             set +e
             timeout --signal=TERM --kill-after=30s 7m docker run --rm \
               --user "$(id -u):$(id -g)" \
               --env HOME=/tmp/zap-home \
-              --env "TARGET_ID=$target_id" \
-              --env "TARGET_NAME=$target_name" \
-              --env "TARGET_URL=$target_url" \
-              --env "TARGET_INCLUDE_REGEX=$target_include_regex" \
-              --env "TARGET_EXCLUDE_REGEX=$target_exclude_regex" \
               --volume "$PWD:/zap/wrk/:rw" \
-              "$ZAP_IMAGE" zap.sh -cmd -autorun /zap/wrk/zap/passive-baseline.yaml \
+              "$ZAP_IMAGE" zap.sh -cmd -silent -dir /tmp/zap-home -autorun "/zap/wrk/$plan_path" \
               2>&1 | tee "$report_directory/scan.log"
             scan_status=${PIPESTATUS[0]}
             set -e
@@ -96,6 +104,11 @@ jobs:
         if: always()
         shell: pwsh
         run: ./scripts/Write-PassiveZapSummary.ps1
+
+      - name: Validate request boundary
+        if: always()
+        shell: pwsh
+        run: ./scripts/Test-PassiveZapRequests.ps1
 
       - name: Upload short-lived reports
         if: always()
