@@ -266,6 +266,7 @@ $requiredFiles = @(
     'scripts/Test-PassiveZapConfiguration.ps1'
     'scripts/Write-PassiveZapSummary.ps1'
     'scripts/Test-PassiveZapRequests.ps1'
+    'scripts/Test-PassiveZapFindings.ps1'
     'zap/targets.json'
     'zap/passive-baseline.yaml'
     'zap/baseline-dispositions.json'
@@ -399,6 +400,7 @@ $communityContracts = [ordered]@{
         './scripts/Test-PassiveZapConfiguration.ps1'
         './scripts/Test-PassiveZapConfiguration.ps1 -SelfTest'
         './scripts/Test-PassiveZapRequests.ps1 -SelfTest'
+        './scripts/Test-PassiveZapFindings.ps1 -SelfTest'
         './scripts/Test-DocFxStrictBuilds.ps1 -SelfTest'
         './scripts/Test-CompatibilityMatrix.ps1'
         './scripts/Test-CompatibilityMatrix.ps1 -SelfTest'
@@ -522,6 +524,7 @@ $communityContracts = [ordered]@{
         './scripts/Test-PassiveZapConfiguration.ps1'
         './scripts/Write-PassiveZapSummary.ps1'
         './scripts/Test-PassiveZapRequests.ps1'
+        './scripts/Test-PassiveZapFindings.ps1'
     )
     'scripts/Test-PassiveZapConfiguration.ps1' = @(
         'https://asibackbone.github.io/'
@@ -532,6 +535,7 @@ $communityContracts = [ordered]@{
         'activeScan'
         'state-changing HTTP method'
         'external target fixture'
+        'platform disposition claiming a source fix'
     )
     '.github/workflows/openssf-scorecard.yml' = @(
         'name: OpenSSF Scorecard supply-chain security'

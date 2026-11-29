@@ -1,7 +1,7 @@
 name: Passive OWASP ZAP review
 
 # ZAP 2.17.0 stable, monthly image rebuild published 2026-11-03.
-# Findings are report-only until a maintainer reviews and records the baseline.
+# The run fails only on new Medium/High alerts not covered by zap/baseline-dispositions.json.
 on:
   workflow_dispatch:
   schedule:
@@ -109,6 +109,11 @@ jobs:
         if: always()
         shell: pwsh
         run: ./scripts/Test-PassiveZapRequests.ps1
+
+      - name: Compare findings with reviewed baseline
+        if: always()
+        shell: pwsh
+        run: ./scripts/Test-PassiveZapFindings.ps1
 
       - name: Upload short-lived reports
         if: always()

@@ -1,10 +1,182 @@
 {
-  "mode": "report-only",
+  "mode": "enforce",
   "futureEnforcement": {
-    "enabled": false,
+    "enabled": true,
     "minimumRisk": "Medium",
     "newFindingsOnly": true,
-    "activationCondition": "Enable only after a maintainer has reviewed and recorded the initial baseline triage."
+    "activationCondition": "Enabled after the baseline triage of run 46272899451 was reviewed and recorded under issue #77."
   },
-  "suppressions": []
+  "baselineReview": {
+    "issue": "https://github.com/AsiBackbone/.github/issues/77",
+    "remediationIssue": "https://github.com/AsiBackbone/.github/issues/78",
+    "sourceRun": "https://github.com/AsiBackbone/.github/actions/runs/46272899451",
+    "scannerVersion": "2.17.0",
+    "reviewedUtc": "2026-11-29"
+  },
+  "suppressions": [
+    {
+      "id": "pages-csp-header-not-set",
+      "ruleId": "10038",
+      "ruleName": "Content Security Policy (CSP) Header Not Set",
+      "risk": "Medium",
+      "disposition": "platform-behavior",
+      "urlRegex": "^https://asibackbone\\.github\\.io/.*$",
+      "rationale": "GitHub Pages does not let a site set response headers, so no page on the shared origin can send a Content-Security-Policy header. A <meta> CSP (evaluated in #78) protects pages but does not satisfy this header rule.",
+      "owner": "AsiBackbone/.github",
+      "reviewCondition": "Revisit if any site leaves GitHub Pages or gains a header-capable CDN, or if GitHub Pages adds custom response headers."
+    },
+    {
+      "id": "pages-404-csp-no-fallback",
+      "ruleId": "10055",
+      "ruleName": "CSP: Failure to Define Directive with No Fallback / CSP: style-src unsafe-inline",
+      "risk": "Medium",
+      "disposition": "platform-behavior",
+      "urlRegex": "^https://asibackbone\\.github\\.io/.*$",
+      "httpStatus": 404,
+      "evidenceRegex": "^default-src 'none'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'$",
+      "rationale": "The policy is the one GitHub Pages sends with its own 404 page, reached when the spider follows example paths or script template fragments. The sites' source does not produce it.",
+      "owner": "AsiBackbone/.github",
+      "reviewCondition": "Revisit if GitHub Pages changes its 404 policy, or if a site adds a custom 404.html (the evidence would then no longer match)."
+    },
+    {
+      "id": "pages-anti-clickjacking",
+      "ruleId": "10020",
+      "ruleName": "Missing Anti-clickjacking Header",
+      "risk": "Medium",
+      "disposition": "platform-behavior",
+      "urlRegex": "^https://asibackbone\\.github\\.io/.*$",
+      "rationale": "GitHub Pages sends neither X-Frame-Options nor a CSP frame-ancestors header, and frame-ancestors is ignored in a <meta> CSP. Page source cannot change this.",
+      "owner": "AsiBackbone/.github",
+      "reviewCondition": "Revisit if any site leaves GitHub Pages or gains a header-capable CDN, or if GitHub Pages adds framing controls."
+    },
+    {
+      "id": "pages-cross-domain",
+      "ruleId": "10098",
+      "ruleName": "Cross-Domain Misconfiguration",
+      "risk": "Medium",
+      "disposition": "platform-behavior",
+      "urlRegex": "^https://asibackbone\\.github\\.io/.*$",
+      "evidenceRegex": "^Access-Control-Allow-Origin: \\*$",
+      "rationale": "GitHub Pages serves every response with Access-Control-Allow-Origin: *. The sites are public, unauthenticated static content, so cross-origin reads expose nothing beyond what is already published.",
+      "owner": "AsiBackbone/.github",
+      "reviewCondition": "Revisit if any site serves authenticated or non-public content, leaves GitHub Pages, or if GitHub Pages changes its CORS header."
+    },
+    {
+      "id": "pages-x-content-type-options",
+      "ruleId": "10021",
+      "ruleName": "X-Content-Type-Options Header Missing",
+      "risk": "Low",
+      "disposition": "platform-behavior",
+      "urlRegex": "^https://asibackbone\\.github\\.io/.*$",
+      "rationale": "GitHub Pages controls this response header and does not let a site add it.",
+      "owner": "AsiBackbone/.github",
+      "reviewCondition": "Revisit if any site leaves GitHub Pages or gains a header-capable CDN, or if GitHub Pages starts sending the header."
+    },
+    {
+      "id": "pages-cache-control",
+      "ruleId": "10015",
+      "ruleName": "Re-examine Cache-control Directives",
+      "risk": "Informational",
+      "disposition": "platform-behavior",
+      "urlRegex": "^https://asibackbone\\.github\\.io/.*$",
+      "evidenceRegex": "^max-age=\\d+$",
+      "rationale": "GitHub Pages sets a short public max-age on all content. The sites publish only public static content.",
+      "owner": "AsiBackbone/.github",
+      "reviewCondition": "Revisit if any site serves authenticated or non-public content, or leaves GitHub Pages."
+    },
+    {
+      "id": "pages-retrieved-from-cache",
+      "ruleId": "10050",
+      "ruleName": "Retrieved from Cache",
+      "risk": "Informational",
+      "disposition": "platform-behavior",
+      "urlRegex": "^https://asibackbone\\.github\\.io/.*$",
+      "rationale": "GitHub Pages serves content through its shared CDN cache. The sites publish only public static content.",
+      "owner": "AsiBackbone/.github",
+      "reviewCondition": "Revisit if any site serves authenticated or non-public content, or leaves GitHub Pages."
+    },
+    {
+      "id": "docfx-modern-web-application",
+      "ruleId": "10109",
+      "ruleName": "Modern Web Application",
+      "risk": "Informational",
+      "disposition": "expected-behavior",
+      "urlRegex": "^https://asibackbone\\.github\\.io/(?:AsiBackbone/api|NetCoreApplicationTemplate/coverage)/[^/]+\\.html$",
+      "rationale": "Generated API and coverage pages build part of their content with script. ZAP suggests a browser-based spider, which the passive-only boundary deliberately excludes.",
+      "owner": "AsiBackbone/.github",
+      "reviewCondition": "Revisit if the scan boundary is changed to allow a browser-based spider."
+    },
+    {
+      "id": "framework-mutation-report-identifiers",
+      "ruleId": "10062",
+      "ruleName": "PII Disclosure",
+      "risk": "High",
+      "disposition": "false-positive",
+      "urlRegex": "^https://asibackbone\\.github\\.io/AsiBackbone/mutation/[A-Za-z0-9-]+/index\\.html$",
+      "evidenceRegex": "^\\d{13,19}$",
+      "rationale": "Long numeric identifiers embedded in generated mutation-test report pages match a payment-card pattern. They are generated report data, not personal information.",
+      "owner": "AsiBackbone/AsiBackbone",
+      "reviewCondition": "Revisit if the mutation report generator or its published location changes, or if a match appears outside the generated mutation reports."
+    },
+    {
+      "id": "learning-error-handling-article",
+      "ruleId": "90022",
+      "ruleName": "Application Error Disclosure",
+      "risk": "Medium",
+      "disposition": "false-positive",
+      "urlRegex": "^https://asibackbone\\.github\\.io/Learning/aspnetcore/centralized-error-handling-and-problem-details\\.html$",
+      "evidenceRegex": "^Internal Server Error$",
+      "rationale": "The article on centralized error handling quotes the standard HTTP 500 reason phrase as teaching content. The page is a static 200 response, not an application error.",
+      "owner": "AsiBackbone/Learning",
+      "reviewCondition": "Revisit if the article moves or is renamed, or if the alert appears on any other page."
+    },
+    {
+      "id": "learning-error-handling-article-debug",
+      "ruleId": "10023",
+      "ruleName": "Information Disclosure - Debug Error Messages",
+      "risk": "Low",
+      "disposition": "false-positive",
+      "urlRegex": "^https://asibackbone\\.github\\.io/Learning/aspnetcore/centralized-error-handling-and-problem-details\\.html$",
+      "evidenceRegex": "^Internal Server Error$",
+      "rationale": "The same article quotes the standard HTTP 500 reason phrase as teaching content.",
+      "owner": "AsiBackbone/Learning",
+      "reviewCondition": "Revisit if the article moves or is renamed, or if the alert appears on any other page."
+    },
+    {
+      "id": "template-example-private-addresses",
+      "ruleId": "2",
+      "ruleName": "Private IP Disclosure",
+      "risk": "Low",
+      "disposition": "false-positive",
+      "urlRegex": "^https://asibackbone\\.github\\.io/NetCoreApplicationTemplate/(?:articles/(?:deployment|docker|forwarded-headers)\\.html|coverage/ProjectTemplate\\.Web_[A-Za-z]+\\.html|examples/appsettings\\.Production\\.example\\.json)$",
+      "evidenceRegex": "^10\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}$",
+      "rationale": "RFC 1918 example addresses in deployment, Docker and forwarded-headers documentation, the sample production configuration and the matching coverage pages. They describe a reader's own network, not AsiBackbone infrastructure.",
+      "owner": "AsiBackbone/NetCoreApplicationTemplate",
+      "reviewCondition": "Revisit if the examples change to addresses outside RFC 1918 or the alert appears on any other page."
+    },
+    {
+      "id": "reference-example-private-addresses",
+      "ruleId": "2",
+      "ruleName": "Private IP Disclosure",
+      "risk": "Low",
+      "disposition": "false-positive",
+      "urlRegex": "^https://asibackbone\\.github\\.io/ReferenceApplication/walkthrough/run-in-production\\.html$",
+      "evidenceRegex": "^172\\.(?:1[6-9]|2\\d|3[01])\\.\\d{1,3}\\.\\d{1,3}$",
+      "rationale": "An RFC 1918 example network in the production walkthrough. It describes a reader's own network, not AsiBackbone infrastructure.",
+      "owner": "AsiBackbone/ReferenceApplication",
+      "reviewCondition": "Revisit if the example changes to an address outside RFC 1918 or the alert appears on any other page."
+    },
+    {
+      "id": "landing-generated-release-summary-comment",
+      "ruleId": "10027",
+      "ruleName": "Information Disclosure - Suspicious Comments",
+      "risk": "Informational",
+      "disposition": "false-positive",
+      "urlRegex": "^https://asibackbone\\.github\\.io/$",
+      "evidenceRegex": "^-summary: generated from AsiBackbone/\\.github$",
+      "rationale": "The generated-content marker around the landing page release summary contains the word 'from', which matches the rule's keyword list. It names only a public repository and file.",
+      "owner": "AsiBackbone/asibackbone.github.io",
+      "reviewCondition": "Revisit if the marker text changes or the alert appears on any other comment."
+    }
+  ]
 }

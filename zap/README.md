@@ -1,7 +1,7 @@
 # Passive published-site review
 
-The `Passive OWASP ZAP review` workflow performs a report-only crawl and passive
-scan of the five public AsiBackbone GitHub Pages surfaces authorized by
+The `Passive OWASP ZAP review` workflow performs a crawl and passive scan of the
+five public AsiBackbone GitHub Pages surfaces authorized by
 [issue #74](https://github.com/AsiBackbone/.github/issues/74). It complements,
 and does not replace, `published-sites-validation.yml`.
 
@@ -13,6 +13,8 @@ and passive-processing times, and a delay before the next target. The checked-in
 plan disables form processing and submission, cookies, authentication, robots
 and sitemap expansion, and all active/API/browser spiders. Its context includes
 only the exact `https://asibackbone.github.io` origin and the intended path. The
+landing target also excludes the four documentation paths, which have their own
+targets, so their pages are not crawled and counted twice. The
 runner renders that plan per target with `envsubst` limited to the approved
 `TARGET_*` values from `targets.json`, fails if any placeholder remains, and
 keeps the rendered `automation-plan.yaml` with that target's reports.
@@ -29,11 +31,11 @@ configuration. The plan exports every target's request history and YAML site tre
 ZAP runs with `-silent` so it makes no update or call-home requests, and
 `scripts/Test-PassiveZapRequests.ps1` fails the run if any recorded request or
 site-tree node leaves the exact target origin and path, uses a method other than
-GET or HEAD, or carries a request body. The validator then reduces the history
+GET or HEAD, carries a request body, or reaches a path the target excludes. The validator then reduces the history
 to a method/URL/status `request-inventory.json` and deletes the raw HAR so
 captured headers and bodies are not retained in the artifact. Its `-SelfTest`
-fixtures cover off-origin, off-path, state-changing, request-body, unauthorized
-site-tree, and empty-history cases.
+fixtures cover off-origin, off-path, excluded-path, state-changing, request-body,
+unauthorized site-tree, and empty-history cases.
 
 The scanner is the official ZAP 2.17.0 stable image, monthly rebuild dated
 2026-11-03, pinned to the multi-platform digest recorded in the workflow. The
@@ -42,10 +44,10 @@ and scan timestamps in each target's metadata file.
 
 ## Triage and disclosure
 
-The workflow begins in report-only mode. Its job summary contains target-level
-alert counts but no alert evidence or exploit detail. JSON and HTML reports are
-stored as one Actions artifact for three days so a maintainer can review them
-before deciding whether any information is safe to publish.
+The job summary contains target-level alert counts but no alert evidence or
+exploit detail. JSON and HTML reports are stored as one Actions artifact for
+three days so a maintainer can review them before deciding whether any
+information is safe to publish.
 
 Route remediation by ownership:
 
@@ -62,8 +64,55 @@ Potential vulnerabilities and any untriaged evidence must use the affected
 repository's private route in `SECURITY.md`. Do not paste detailed findings into
 a public issue, pull request, or Discussion.
 
-`baseline-dispositions.json` is deliberately empty during initial triage. Every
-future suppression must include the alert rule, constrained URL pattern,
-rationale, owning repository, and a concrete review condition. Medium/High
-enforcement may be enabled only after that baseline review and must apply only
-to new, unsuppressed findings.
+## Reviewed baseline and enforcement
+
+`baseline-dispositions.json` records the reviewed triage of
+[run 46272899451](https://github.com/AsiBackbone/.github/actions/runs/46272899451)
+under [issue #77](https://github.com/AsiBackbone/.github/issues/77). Its `mode`
+is `enforce`: `scripts/Test-PassiveZapFindings.ps1` compares every alert
+instance with the recorded dispositions and fails the run on any **new,
+unsuppressed Medium or High** instance. Low and Informational instances are
+counted in the summary but never fail the run. The step summary names only the
+target, rule and count; the matching URLs are written to `findings.json` in the
+short-lived artifact. Dispositions not observed in a run are listed so their
+review condition can be checked.
+
+A disposition matches an alert instance only when the rule id, risk and URL
+pattern all match, and also the evidence pattern and HTTP status when it records
+them. The status comes from the run's request inventory. Each disposition has a
+rationale, an owning repository and a review condition, and one of three kinds:
+
+| Kind | Meaning | Constraint |
+| --- | --- | --- |
+| `platform-behavior` | GitHub Pages behavior that page source cannot change | Owned by `AsiBackbone/.github`; the rationale names the GitHub Pages behavior and never claims a source fix |
+| `false-positive` | A rule pattern matching harmless published content | Must name the accepted evidence pattern and cannot span the whole origin |
+| `expected-behavior` | An informational observation about how the sites are built | Low or Informational only, and cannot span the whole origin |
+
+The recorded baseline, by rule:
+
+| Rule | Risk | Kind | Owner |
+| --- | --- | --- | --- |
+| 10038 CSP header not set | Medium | platform-behavior | `.github` |
+| 10055 CSP policy on the GitHub Pages 404 page | Medium | platform-behavior (404 responses with the platform policy only) | `.github` |
+| 10020 Missing anti-clickjacking header | Medium | platform-behavior | `.github` |
+| 10098 Cross-domain misconfiguration | Medium | platform-behavior | `.github` |
+| 10021 `X-Content-Type-Options` missing | Low | platform-behavior | `.github` |
+| 10015 Cache-control directives | Informational | platform-behavior | `.github` |
+| 10050 Retrieved from cache | Informational | platform-behavior | `.github` |
+| 10109 Modern web application | Informational | expected-behavior (API and coverage pages) | `.github` |
+| 10062 PII disclosure | High | false-positive (generated mutation-report identifiers) | `AsiBackbone` |
+| 90022 Application error disclosure | Medium | false-positive (one error-handling article) | `Learning` |
+| 10023 Debug error messages | Low | false-positive (the same article) | `Learning` |
+| 2 Private IP disclosure | Low | false-positive (RFC 1918 examples) | `NetCoreApplicationTemplate`, `ReferenceApplication` |
+| 10027 Suspicious comments | Informational | false-positive (generated-content marker) | `asibackbone.github.io` |
+
+None of these is remediable in source. Whether a `<meta>` Content Security
+Policy becomes part of the landing-page standard is tracked separately in
+[issue #78](https://github.com/AsiBackbone/.github/issues/78); it would protect
+the pages but would not change the header-based rules above.
+
+To accept a new disposition, review the alert in a fresh run's artifact, add an
+entry with the narrowest URL and evidence patterns that cover it, and let
+`scripts/Test-PassiveZapConfiguration.ps1` check the entry. Never widen an
+existing pattern only to make a run pass. Setting `mode` back to `report-only`
+also requires `futureEnforcement.enabled` to be `false`.
