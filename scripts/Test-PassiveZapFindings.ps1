@@ -37,9 +37,12 @@ function Get-StatusMap {
 }
 
 function Test-SuppressionMatch {
-    param([object]$Suppression, [string]$RuleId, [int]$RiskCode, [string]$Uri, [string]$Evidence, [hashtable]$StatusMap)
+    param([object]$Suppression, [string]$RuleId, [string]$AlertName, [int]$RiskCode, [string]$Uri, [string]$Evidence, [hashtable]$StatusMap)
 
     if ([string]$Suppression.ruleId -cne $RuleId) { return $false }
+    # Rules such as 10055 raise several alerts; a disposition that names one matches only that alert.
+    $recordedAlertName = Get-OptionalValue -Object $Suppression -Name 'alertName'
+    if ($null -ne $recordedAlertName -and [string]$recordedAlertName -cne $AlertName) { return $false }
     if ($riskCodes[[string]$Suppression.risk] -ne $RiskCode) { return $false }
     if (-not [regex]::IsMatch($Uri, [string]$Suppression.urlRegex, [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)) { return $false }
 
@@ -76,7 +79,7 @@ function Get-TargetFindings {
                 $uri = [string]$instance.uri
                 $evidence = [string](Get-OptionalValue -Object $instance -Name 'evidence')
                 $suppression = @($Dispositions.suppressions | Where-Object {
-                        Test-SuppressionMatch -Suppression $_ -RuleId $ruleId -RiskCode $riskCode -Uri $uri -Evidence $evidence -StatusMap $statusMap
+                        Test-SuppressionMatch -Suppression $_ -RuleId $ruleId -AlertName ([string]$alert.alert) -RiskCode $riskCode -Uri $uri -Evidence $evidence -StatusMap $statusMap
                     } | Select-Object -First 1)
                 $suppressionId = if ($suppression.Count -eq 1) { [string]$suppression[0].id } else { $null }
                 $findings.Add([pscustomobject][ordered]@{
@@ -124,7 +127,14 @@ if ($SelfTest) {
     }
 
     $pagesCsp = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'"
+    $standardText = Get-Content -Raw -LiteralPath (Join-Path $RepositoryRoot 'LANDING-PAGE-STANDARD.md')
+    $metaCsp = [regex]::Match($standardText, '(?s)### Content Security Policy.*?```text\r?\n(?<policy>[^\r\n]+)\r?\n```').Groups['policy'].Value
+    if ([string]::IsNullOrWhiteSpace($metaCsp)) {
+        $selfTestFailures.Add('Self-test could not read the shared Content Security Policy from LANDING-PAGE-STANDARD.md.')
+    }
     $baselineReport = New-Report -Alerts @(
+        (New-Alert '10055' 2 'CSP: Failure to Define Directive with No Fallback' @((New-Instance 'https://asibackbone.github.io/AsiBackbone/' $metaCsp)))
+        (New-Alert '10055' 2 'CSP: style-src unsafe-inline' @((New-Instance 'https://asibackbone.github.io/AsiBackbone/' $metaCsp)))
         (New-Alert '10038' 2 'Content Security Policy (CSP) Header Not Set' @((New-Instance 'https://asibackbone.github.io/AsiBackbone/')))
         (New-Alert '10020' 2 'Missing Anti-clickjacking Header' @((New-Instance 'https://asibackbone.github.io/AsiBackbone/index.html')))
         (New-Alert '10098' 2 'Cross-Domain Misconfiguration' @((New-Instance 'https://asibackbone.github.io/AsiBackbone/' 'Access-Control-Allow-Origin: *')))
@@ -150,7 +160,9 @@ if ($SelfTest) {
         'a baselined rule with unreviewed evidence' = @($framework, (New-Report @((New-Alert '10062' 3 'PII Disclosure' @((New-Instance 'https://asibackbone.github.io/AsiBackbone/mutation/aspnetcore/index.html' 'person@example.com'))))), @())
         'a platform 404 policy on a 200 page' = @($framework, (New-Report @((New-Alert '10055' 2 'CSP: style-src unsafe-inline' @((New-Instance 'https://asibackbone.github.io/AsiBackbone/' $pagesCsp))))), $baselineInventory)
         'a platform 404 policy with no recorded status' = @($framework, (New-Report @((New-Alert '10055' 2 'CSP: style-src unsafe-inline' @((New-Instance 'https://asibackbone.github.io/AsiBackbone/missing' $pagesCsp))))), $baselineInventory)
-        'a site-authored CSP on a 404 page' = @($framework, (New-Report @((New-Alert '10055' 2 'CSP: style-src unsafe-inline' @((New-Instance 'https://asibackbone.github.io/AsiBackbone/;' "default-src 'self'; style-src 'unsafe-inline'"))))), $baselineInventory)
+        'a site policy that drifts from the standard' = @($framework, (New-Report @((New-Alert '10055' 2 'CSP: style-src unsafe-inline' @((New-Instance 'https://asibackbone.github.io/AsiBackbone/' ($metaCsp + "; script-src-elem 'unsafe-inline'")))))), $baselineInventory)
+        'another CSP alert on the standard policy' = @($framework, (New-Report @((New-Alert '10055' 2 'CSP: Wildcard Directive' @((New-Instance 'https://asibackbone.github.io/AsiBackbone/' $metaCsp))))), $baselineInventory)
+        'a site-authored CSP on a 404 page' =@($framework, (New-Report @((New-Alert '10055' 2 'CSP: style-src unsafe-inline' @((New-Instance 'https://asibackbone.github.io/AsiBackbone/;' "default-src 'self'; style-src 'unsafe-inline'"))))), $baselineInventory)
     }
     foreach ($fixture in $blockingFixtures.GetEnumerator()) {
         $findings = Get-TargetFindings -Target $fixture.Value[0] -Report $fixture.Value[1] -Inventory $fixture.Value[2] -Dispositions $dispositions

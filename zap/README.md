@@ -78,15 +78,26 @@ short-lived artifact. Dispositions not observed in a run are listed so their
 review condition can be checked.
 
 A disposition matches an alert instance only when the rule id, risk and URL
-pattern all match, and also the evidence pattern and HTTP status when it records
-them. The status comes from the run's request inventory. Each disposition has a
-rationale, an owning repository and a review condition, and one of three kinds:
+pattern all match, and also the alert name, evidence pattern and HTTP status
+when it records them. The alert name separates the several alerts one rule can
+raise, such as rule 10055's CSP alerts. The status comes from the run's request
+inventory. Each disposition has a rationale, an owning repository and a review
+condition, and one of four kinds:
 
 | Kind | Meaning | Constraint |
 | --- | --- | --- |
 | `platform-behavior` | GitHub Pages behavior that page source cannot change | Owned by `AsiBackbone/.github`; the rationale names the GitHub Pages behavior and never claims a source fix |
 | `false-positive` | A rule pattern matching harmless published content | Must name the accepted evidence pattern and cannot span the whole origin |
 | `expected-behavior` | An informational observation about how the sites are built | Low or Informational only, and cannot span the whole origin |
+| `accepted-policy` | A tradeoff recorded in a shared organization standard | Owned by `AsiBackbone/.github`; names one alert, cites the standard in `evidenceSource`, and its rationale names the standard |
+
+A disposition with `evidenceSource` set to
+`LANDING-PAGE-STANDARD.md#content-security-policy` accepts only the exact shared
+`<meta>` Content Security Policy from the
+[landing-page standard](../LANDING-PAGE-STANDARD.md#content-security-policy):
+its `evidenceRegex` must be that policy text, escaped and anchored, and the
+configuration validator fails when the two differ. A site whose policy drifts
+from the standard therefore raises a new, unsuppressed alert.
 
 The recorded baseline, by rule:
 
@@ -94,6 +105,8 @@ The recorded baseline, by rule:
 | --- | --- | --- | --- |
 | 10038 CSP header not set | Medium | platform-behavior | `.github` |
 | 10055 CSP policy on the GitHub Pages 404 page | Medium | platform-behavior (404 responses with the platform policy only) | `.github` |
+| 10055 CSP: Failure to Define Directive with No Fallback | Medium | platform-behavior (`frame-ancestors` cannot be set in the shared `<meta>` policy) | `.github` |
+| 10055 CSP: style-src unsafe-inline | Medium | accepted-policy (the shared `<meta>` policy's inline-style allowance) | `.github` |
 | 10020 Missing anti-clickjacking header | Medium | platform-behavior | `.github` |
 | 10098 Cross-domain misconfiguration | Medium | platform-behavior | `.github` |
 | 10021 `X-Content-Type-Options` missing | Low | platform-behavior | `.github` |
@@ -106,10 +119,14 @@ The recorded baseline, by rule:
 | 2 Private IP disclosure | Low | false-positive (RFC 1918 examples) | `NetCoreApplicationTemplate`, `ReferenceApplication` |
 | 10027 Suspicious comments | Informational | false-positive (generated-content marker) | `asibackbone.github.io` |
 
-None of these is remediable in source. Whether a `<meta>` Content Security
-Policy becomes part of the landing-page standard is tracked separately in
-[issue #78](https://github.com/AsiBackbone/.github/issues/78); it would protect
-the pages but would not change the header-based rules above.
+None of the header rules is remediable in source. Under
+[issue #78](https://github.com/AsiBackbone/.github/issues/78) the landing-page
+standard adopted a shared `<meta>` Content Security Policy. It limits script on
+every page to the site's own origin, but it is not a response header, so it does
+not change rules 10038 and 10020, and ZAP reports the two 10055 alerts above
+against the `<meta>` policy itself. Those two entries are recorded before the
+sites adopt the policy, so the enforced run does not fail as each site rolls it
+out; until then the run lists them as not observed.
 
 To accept a new disposition, review the alert in a fresh run's artifact, add an
 entry with the narrowest URL and evidence patterns that cover it, and let

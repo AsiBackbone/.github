@@ -88,8 +88,18 @@ function Test-AutomationPlan {
     }
 }
 
+$standardPolicySource = 'LANDING-PAGE-STANDARD.md#content-security-policy'
+
+function Get-StandardCspPolicy {
+    param([string]$Standard)
+
+    $match = [regex]::Match($Standard, '(?s)### Content Security Policy.*?```text\r?\n(?<policy>[^\r\n]+)\r?\n```')
+    if ($match.Success) { return $match.Groups['policy'].Value.Trim() }
+    return $null
+}
+
 function Test-Dispositions {
-    param([object]$Dispositions, [System.Collections.Generic.List[string]]$Failures)
+    param([object]$Dispositions, [string]$CanonicalPolicy, [System.Collections.Generic.List[string]]$Failures)
 
     $enforcing = $Dispositions.mode -ceq 'enforce'
     if (-not $enforcing -and $Dispositions.mode -cne 'report-only') {
@@ -154,6 +164,25 @@ function Test-Dispositions {
         if ($names -contains 'httpStatus' -and ($suppression.httpStatus -isnot [long] -and $suppression.httpStatus -isnot [int])) {
             $Failures.Add("Suppression '$label' httpStatus must be an integer.")
         }
+        if ($names -contains 'alertName' -and [string]::IsNullOrWhiteSpace([string]$suppression.alertName)) {
+            $Failures.Add("Suppression '$label' alertName must not be empty when present.")
+        }
+
+        # A disposition for the shared <meta> policy must accept exactly the policy text in the standard, so drift raises a new alert.
+        if ($names -contains 'evidenceSource') {
+            if ([string]$suppression.evidenceSource -cne $standardPolicySource) {
+                $Failures.Add("Suppression '$label' evidenceSource must be '$standardPolicySource'.")
+            }
+            elseif ([string]::IsNullOrWhiteSpace($CanonicalPolicy)) {
+                $Failures.Add("Suppression '$label' cites the shared Content Security Policy, but LANDING-PAGE-STANDARD.md does not define one.")
+            }
+            else {
+                $expectedEvidence = '^' + [regex]::Escape($CanonicalPolicy) + '$'
+                if (-not ($names -contains 'evidenceRegex') -or [string]$suppression.evidenceRegex -cne $expectedEvidence) {
+                    $Failures.Add("Suppression '$label' evidenceRegex must be the exact, anchored policy text from $standardPolicySource.")
+                }
+            }
+        }
 
         # Only GitHub Pages platform behavior may span the whole origin; content dispositions must name the evidence they accept.
         switch -CaseSensitive ([string]$suppression.disposition) {
@@ -182,6 +211,21 @@ function Test-Dispositions {
                 }
                 if ($suppression.risk -cin @('High', 'Medium')) {
                     $Failures.Add("Expected-behavior suppression '$label' may only cover Low or Informational alerts.")
+                }
+            }
+            'accepted-policy' {
+                # A tradeoff recorded in a shared organization standard, tied to the standard's exact policy text and one named alert.
+                if ([string]$suppression.owner -cne 'AsiBackbone/.github') {
+                    $Failures.Add("Accepted-policy suppression '$label' must be owned by AsiBackbone/.github, which owns the shared standard.")
+                }
+                if (-not ($names -contains 'evidenceSource')) {
+                    $Failures.Add("Accepted-policy suppression '$label' must cite the standard it accepts with evidenceSource.")
+                }
+                if (-not ($names -contains 'alertName')) {
+                    $Failures.Add("Accepted-policy suppression '$label' must name the single alert it accepts with alertName.")
+                }
+                if ([string]$suppression.rationale -notmatch 'LANDING-PAGE-STANDARD\.md') {
+                    $Failures.Add("Accepted-policy suppression '$label' rationale must name LANDING-PAGE-STANDARD.md.")
                 }
             }
             default {
@@ -227,6 +271,7 @@ function Test-Configuration {
         Dispositions = Join-Path $Root 'zap/baseline-dispositions.json'
         Workflow = Join-Path $Root '.github/workflows/passive-zap-review.yml'
         PublishedWorkflow = Join-Path $Root '.github/workflows/published-sites-validation.yml'
+        Standard = Join-Path $Root 'LANDING-PAGE-STANDARD.md'
     }
     foreach ($path in $paths.GetEnumerator()) {
         if (-not (Test-Path -LiteralPath $path.Value -PathType Leaf)) {
@@ -237,7 +282,8 @@ function Test-Configuration {
 
     Test-TargetManifest -Manifest (Get-Content -Raw -LiteralPath $paths.Targets | ConvertFrom-Json) -Failures $failures
     Test-AutomationPlan -Plan (Get-Content -Raw -LiteralPath $paths.Plan) -Failures $failures
-    Test-Dispositions -Dispositions (Get-Content -Raw -LiteralPath $paths.Dispositions | ConvertFrom-Json) -Failures $failures
+    $canonicalPolicy = Get-StandardCspPolicy -Standard (Get-Content -Raw -LiteralPath $paths.Standard)
+    Test-Dispositions -Dispositions (Get-Content -Raw -LiteralPath $paths.Dispositions | ConvertFrom-Json) -CanonicalPolicy $canonicalPolicy -Failures $failures
     Test-Workflow -Workflow (Get-Content -Raw -LiteralPath $paths.Workflow) -Failures $failures
 
     $publishedWorkflow = Get-Content -Raw -LiteralPath $paths.PublishedWorkflow
@@ -267,8 +313,12 @@ if ($SelfTest) {
     }
 
     $validDispositionsJson = Get-Content -Raw -LiteralPath (Join-Path $RepositoryRoot 'zap/baseline-dispositions.json')
+    $canonicalPolicy = Get-StandardCspPolicy -Standard (Get-Content -Raw -LiteralPath (Join-Path $RepositoryRoot 'LANDING-PAGE-STANDARD.md'))
+    if ([string]::IsNullOrWhiteSpace($canonicalPolicy)) {
+        $selfTestFailures.Add('Self-test could not read the shared Content Security Policy from LANDING-PAGE-STANDARD.md.')
+    }
     $validDispositionFailures = [System.Collections.Generic.List[string]]::new()
-    Test-Dispositions -Dispositions ($validDispositionsJson | ConvertFrom-Json) -Failures $validDispositionFailures
+    Test-Dispositions -Dispositions ($validDispositionsJson | ConvertFrom-Json) -CanonicalPolicy $canonicalPolicy -Failures $validDispositionFailures
     if ($validDispositionFailures.Count -ne 0) {
         $selfTestFailures.Add("Self-test expected the recorded dispositions to pass: $($validDispositionFailures -join '; ')")
     }
@@ -289,12 +339,19 @@ if ($SelfTest) {
         'a false positive without evidenceRegex' = { param($d) ($d.suppressions | Where-Object { $_.disposition -ceq 'false-positive' } | Select-Object -First 1).PSObject.Properties.Remove('evidenceRegex') }
         'an unknown disposition' = { param($d) $d.suppressions[0].disposition = 'accepted' }
         'a duplicate suppression id' = { param($d) $d.suppressions[1].id = $d.suppressions[0].id }
+        'a meta-policy disposition that drifts from the standard' = { param($d) ($d.suppressions | Where-Object { $_.PSObject.Properties.Name -contains 'evidenceSource' } | Select-Object -First 1).evidenceRegex = '^default-src .*$' }
+        'a meta-policy disposition citing another source' = { param($d) ($d.suppressions | Where-Object { $_.PSObject.Properties.Name -contains 'evidenceSource' } | Select-Object -First 1).evidenceSource = 'README.md' }
+        'an accepted policy not owned by .github' = { param($d) ($d.suppressions | Where-Object { $_.disposition -ceq 'accepted-policy' } | Select-Object -First 1).owner = 'AsiBackbone/Learning' }
+        'an accepted policy without a cited standard' = { param($d) ($d.suppressions | Where-Object { $_.disposition -ceq 'accepted-policy' } | Select-Object -First 1).PSObject.Properties.Remove('evidenceSource') }
+        'an accepted policy without a named alert' = { param($d) ($d.suppressions | Where-Object { $_.disposition -ceq 'accepted-policy' } | Select-Object -First 1).PSObject.Properties.Remove('alertName') }
+        'an accepted policy whose rationale omits the standard' = { param($d) ($d.suppressions | Where-Object { $_.disposition -ceq 'accepted-policy' } | Select-Object -First 1).rationale = 'Accepted tradeoff.' }
+        'an empty alert name' = { param($d) ($d.suppressions | Where-Object { $_.PSObject.Properties.Name -contains 'alertName' } | Select-Object -First 1).alertName = ' ' }
     }
     foreach ($fixture in $dispositionFixtures.GetEnumerator()) {
         $mutated = $validDispositionsJson | ConvertFrom-Json
         & $fixture.Value $mutated
         $fixtureFailures = [System.Collections.Generic.List[string]]::new()
-        Test-Dispositions -Dispositions $mutated -Failures $fixtureFailures
+        Test-Dispositions -Dispositions $mutated -CanonicalPolicy $canonicalPolicy -Failures $fixtureFailures
         if ($fixtureFailures.Count -eq 0) {
             $selfTestFailures.Add("Self-test expected $($fixture.Key) to fail closed.")
         }

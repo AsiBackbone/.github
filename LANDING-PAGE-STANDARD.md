@@ -1,6 +1,6 @@
 # AsiBackbone Landing-Page Standard
 
-**Version:** 3.2.1
+**Version:** 3.3.0
 **Status:** Active
 **Contract issue:** [AsiBackbone/.github#15](https://github.com/AsiBackbone/.github/issues/15)
 
@@ -31,6 +31,7 @@ Implementations should record which version they were last reviewed against, for
 | 3.1.0 | [AsiBackbone/.github#48](https://github.com/AsiBackbone/.github/issues/48) | Adds the canonical one-phrase description of the Reference Application, "stable integration example, not a product", for every surface and project README, and retires "integration specimen". |
 | 3.2.0 | [AsiBackbone/.github#67](https://github.com/AsiBackbone/.github/pull/67) | Adds the open-proposal maxim and the human-maintainer proposal boundary to the Design Philosophy contract. |
 | 3.2.1 | [AsiBackbone/.github#70](https://github.com/AsiBackbone/.github/pull/70) | Narrows the proposal-boundary requirement to the maxim and the public proposal intake link; the full proposal wording lives in `CONTRIBUTING.md`, and the retired-wording rule is removed. |
+| 3.3.0 | [AsiBackbone/.github#78](https://github.com/AsiBackbone/.github/issues/78) | Adds the shared `<meta>` [Content Security Policy](#content-security-policy) for every HTML and DocFX surface, its validation checklist item, and its drift checks. |
 
 ## Public surfaces
 
@@ -302,6 +303,31 @@ Learning's `docs/templates/` is the reference implementation. Framework and Temp
 - Internal build artifacts are not deployed. DocFX writes `manifest.json` to the build output; remove it before uploading the GitHub Pages artifact unless a consumer is documented in this standard.
 - Layout overrides of the DocFX `modern` template name the DocFX version they are based on, and a repository check fails when the pinned DocFX version moves without re-aligning the override.
 
+### Content Security Policy
+
+GitHub Pages does not let a site send response headers, so each HTML and DocFX surface declares one shared Content Security Policy in a `<meta http-equiv="Content-Security-Policy">` element. Every surface uses this exact policy text. A surface does not add, remove or reorder sources:
+
+```text
+default-src 'self'; script-src 'self' 'sha256-EqCpmPzzL1OBCKRrI480jhMLWMTYbVQgeZZftbEm4yE='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'
+```
+
+Requirements:
+
+- **Placement:** the element is in `<head>`, immediately after `<meta charset="utf-8">` and before any `script`, `style` or `link` element, because a `<meta>` policy only governs content that follows it. On DocFX sites it is in the `docs/templates/layout/_master.tmpl` override, so every generated page, including API reference pages, carries it. On the organization landing page it is in every published HTML page, including the organization search page (`search/index.html`).
+- **Scope:** the policy covers pages rendered from a surface's own templates and hand-written pages. Reports published by other generators under a site, such as coverage and mutation-test reports, are outside this requirement and are not edited by hand.
+- **Scripts:** scripts load from the site's own origin only. The one permitted inline script is the DocFX `modern` template's theme bootstrap, identified by its SHA-256 hash, as rendered from the DocFX 2.81.0 layout. Pages add no other inline scripts, no `on*` event-handler attributes and no `javascript:` URLs. JSON-LD blocks (`<script type="application/ld+json">`) are data, not script, and are not affected.
+- **Styles:** `style-src` allows `'unsafe-inline'` because DocFX renders Markdown table alignment as `style` attributes and Mermaid diagrams insert `<style>` elements. This is a recorded tradeoff, not an oversight.
+- **Same origin only:** `'self'` is the shared `https://asibackbone.github.io` origin. No surface loads scripts, styles, fonts or images from a third party, and none fetches data from one. A page that needs a third-party image copies it into the site, where its license permits, rather than widening `img-src`. The policy does not separate the sites from each other, so the existing rule that repositories do not load CSS or JavaScript from another repository's published site still applies. The organization search page reads the four DocFX sites' `index.json` files, which `connect-src 'self'` allows.
+- **Analytics:** the policy blocks the DocFX analytics script, consistent with [Non-goals](#non-goals). Sites leave `_googleAnalyticsTagId` unset.
+
+What the policy does not do:
+
+- A `<meta>` policy cannot carry `frame-ancestors`, `report-uri` or `sandbox`, so it gives no framing protection. GitHub Pages sends no `X-Frame-Options` or header policy, so framing protection is not available on this platform.
+- It is not a response header. OWASP ZAP's header rules (10038 and 10020) keep reporting the GitHub Pages platform behavior recorded in `zap/baseline-dispositions.json`.
+- ZAP also evaluates the `<meta>` policy itself and reports rule 10055 for the missing `frame-ancestors` and for `style-src 'unsafe-inline'`. Both are recorded in `zap/baseline-dispositions.json` against this exact policy text, so a surface that drifts from it produces a new, unsuppressed alert.
+
+**Changing the policy:** change it here first, as a minor version, together with the matching `zap/baseline-dispositions.json` entries (`scripts/Test-PassiveZapConfiguration.ps1` fails if they differ), then update every surface. A DocFX upgrade that changes the theme bootstrap script changes its hash, so it is coordinated across the four DocFX sites the same way.
+
 ## 10. Drift prevention
 
 Drift is controlled by a small set of automated checks owned by each repository and a periodic visual review.
@@ -320,6 +346,8 @@ Drift is controlled by a small set of automated checks owned by each repository 
 | No workflow DocFX build drops `--warningsAsErrors`, and each required workflow still builds DocFX | Framework, Template, Reference | `scripts/Validate-DocFxStrictBuild.ps1` in each repository, on every pull request |
 | The same rule holds across all four DocFX sites, including newly added workflows | Learning, Framework, Template, Reference | `scripts/Test-DocFxStrictBuilds.ps1` in this repository, weekly and on demand through `.github/workflows/docfx-strict-builds-validation.yml` |
 | Internal and external links resolve | All HTML and DocFX surfaces | Each repository's link checker (for example lychee) |
+| Every HTML page from the surface's own templates or hand-written source carries the exact [Content Security Policy](#content-security-policy) immediately after `<meta charset>` | Organization landing page, Learning, Framework, Template, Reference | A repository-owned check added by each rollout issue |
+| The ZAP dispositions for the `<meta>` policy record the same policy text as this standard | Standard | `scripts/Test-PassiveZapConfiguration.ps1` in this repository |
 
 Automated checks assert the presence of destinations, headings, metadata, and served markup. They do not assert visual appearance, contrast, or focus behavior.
 
@@ -365,6 +393,7 @@ Use this checklist for each surface. Mark not applicable items explicitly.
 - [ ] **Without JavaScript:** with scripts disabled, the skip link is present, moves focus to main content, and the homepage content is readable at full width.
 - [ ] **Project order:** project cards follow the canonical order Learn → Framework → Template → Reference, and a current-site card is marked as the [Related Projects contract](#5-related-projects-contract) requires.
 - [ ] **Proposal boundary:** the open-proposal maxim and the link to the public proposal intake guidance are present.
+- [ ] **Content Security Policy:** the page source carries the exact [Content Security Policy](#content-security-policy), and the browser console shows no policy violation while navigating, filtering the table of contents, switching theme, rendering a Mermaid diagram, and running an organization search.
 - [ ] **Internal links:** every relative link in the homepage source resolves in the build output.
 - [ ] **External links:** all eight ecosystem destinations and the four projects' documentation, repository, and published archive links resolve.
 - [ ] **DocFX build output (DocFX sites):** `docfx build` with `--warningsAsErrors` completes with no warnings, and `_site/index.html` contains the hero, Start Here, Product fit, Related Projects, and Design Philosophy sections.
@@ -397,6 +426,7 @@ Rollout order:
 6. **Cross-site metadata and accessibility drift** — close the remaining DocFX output drift in Framework and Template and add the published-site check: [AsiBackbone/.github#21](https://github.com/AsiBackbone/.github/issues/21).
 7. **Strict DocFX builds** — make every Framework and Template DocFX build fail on warnings, guard the rule in each repository and across the organization: [AsiBackbone/.github#20](https://github.com/AsiBackbone/.github/issues/20).
 8. **Reference Application and canonical project order** — add Reference to this standard, the organization profile, and the organization checks: [AsiBackbone/ReferenceApplication#7](https://github.com/AsiBackbone/ReferenceApplication/issues/7). Follow-up rollout: close the gaps in [Baseline review: Reference](#baseline-review-reference), and add the `Reference` destination and project card, in canonical order, to the organization landing page, Learning, Framework, and Template.
+9. **Content Security Policy** — adopt the shared [Content Security Policy](#content-security-policy) on every HTML and DocFX surface, [AsiBackbone/.github#78](https://github.com/AsiBackbone/.github/issues/78): [AsiBackbone/asibackbone.github.io#57](https://github.com/AsiBackbone/asibackbone.github.io/issues/57), [AsiBackbone/Learning#556](https://github.com/AsiBackbone/Learning/issues/556), [AsiBackbone/AsiBackbone#990](https://github.com/AsiBackbone/AsiBackbone/issues/990), [AsiBackbone/NetCoreApplicationTemplate#773](https://github.com/AsiBackbone/NetCoreApplicationTemplate/issues/773), [AsiBackbone/ReferenceApplication#201](https://github.com/AsiBackbone/ReferenceApplication/issues/201). Each site can roll out independently, because the ZAP dispositions are already recorded.
 
 Learning goes first because it already implements most of the DocFX contract; its components then become the copy source for steps 3 and 4.
 
