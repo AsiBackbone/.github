@@ -47,6 +47,18 @@ jobs:
     parameters:
       maxDuration: 2
 
+  - type: export
+    parameters:
+      type: har
+      source: history
+      fileName: "/zap/wrk/reports/${TARGET_ID}/request-history.har"
+
+  - type: export
+    parameters:
+      type: url
+      source: sitestree
+      fileName: "/zap/wrk/reports/${TARGET_ID}/site-tree.txt"
+
   - type: report
     parameters:
       template: traditional-json

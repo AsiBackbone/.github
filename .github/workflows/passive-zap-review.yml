@@ -65,7 +65,7 @@ jobs:
               --env "TARGET_INCLUDE_REGEX=$target_include_regex" \
               --env "TARGET_EXCLUDE_REGEX=$target_exclude_regex" \
               --volume "$PWD:/zap/wrk/:rw" \
-              "$ZAP_IMAGE" zap.sh -cmd -autorun /zap/wrk/zap/passive-baseline.yaml \
+              "$ZAP_IMAGE" zap.sh -cmd -silent -autorun /zap/wrk/zap/passive-baseline.yaml \
               2>&1 | tee "$report_directory/scan.log"
             scan_status=${PIPESTATUS[0]}
             set -e
@@ -96,6 +96,11 @@ jobs:
         if: always()
         shell: pwsh
         run: ./scripts/Write-PassiveZapSummary.ps1
+
+      - name: Validate request boundary
+        if: always()
+        shell: pwsh
+        run: ./scripts/Test-PassiveZapRequests.ps1
 
       - name: Upload short-lived reports
         if: always()
