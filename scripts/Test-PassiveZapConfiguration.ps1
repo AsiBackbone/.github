@@ -108,7 +108,7 @@ function Test-Workflow {
         'Start-Sleep -Seconds 20', 'retention-days: 3',
         './scripts/Test-PassiveZapConfiguration.ps1', 'zap/targets.json',
         'zap/passive-baseline.yaml', 'Write-PassiveZapSummary.ps1',
-        'zap.sh -cmd -silent -autorun', './scripts/Test-PassiveZapRequests.ps1'
+        'zap.sh -cmd -silent -dir /tmp/zap-home -autorun', './scripts/Test-PassiveZapRequests.ps1'
     )
     foreach ($text in $required) {
         if (-not $Workflow.Contains($text, [StringComparison]::Ordinal)) {
