@@ -52,7 +52,7 @@ jobs:
   - type: export
     parameters:
       type: har
-      source: history
+      source: all
       fileName: "/zap/wrk/reports/${TARGET_ID}/request-history.har"
 
   - type: export
@@ -69,8 +69,10 @@ jobs:
       reportTitle: "Passive ZAP report: ${TARGET_NAME}"
       reportDescription: "Report-only passive review of ${TARGET_URL}."
       displayReport: false
+    contexts:
+      - "${TARGET_ID}"
     sites:
-      - "${TARGET_URL}"
+      - "https://asibackbone.github.io"
 
   - type: report
     parameters:
@@ -80,5 +82,7 @@ jobs:
       reportTitle: "Passive ZAP report: ${TARGET_NAME}"
       reportDescription: "Report-only passive review of ${TARGET_URL}."
       displayReport: false
+    contexts:
+      - "${TARGET_ID}"
     sites:
-      - "${TARGET_URL}"
+      - "https://asibackbone.github.io"
