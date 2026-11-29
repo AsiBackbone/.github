@@ -1,13 +1,15 @@
 ---
+# Rendered per target on the runner by envsubst with only the approved TARGET_*
+# variables from zap/targets.json; regexes are single-quoted so YAML keeps them literal.
 env:
   contexts:
     - name: "${TARGET_ID}"
       urls:
         - "${TARGET_URL}"
       includePaths:
-        - "${TARGET_INCLUDE_REGEX}"
+        - '${TARGET_INCLUDE_REGEX}'
       excludePaths:
-        - "${TARGET_EXCLUDE_REGEX}"
+        - '${TARGET_EXCLUDE_REGEX}'
   parameters:
     failOnError: true
     failOnWarning: false

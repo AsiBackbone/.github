@@ -12,7 +12,10 @@ target runs separately and sequentially, with one spider thread, bounded crawl
 and passive-processing times, and a delay before the next target. The checked-in
 plan disables form processing and submission, cookies, authentication, robots
 and sitemap expansion, and all active/API/browser spiders. Its context includes
-only the exact `https://asibackbone.github.io` origin and the intended path.
+only the exact `https://asibackbone.github.io` origin and the intended path. The
+runner renders that plan per target with `envsubst` limited to the approved
+`TARGET_*` values from `targets.json`, fails if any placeholder remains, and
+keeps the rendered `automation-plan.yaml` with that target's reports.
 
 `scripts/Test-PassiveZapConfiguration.ps1` is the fail-closed contract. It
 requires all five canonical targets, rejects additions or changed scopes,
