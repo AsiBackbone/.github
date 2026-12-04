@@ -516,7 +516,7 @@ The weekly `Assurance map validation` workflow checks that every linked file sti
 
 ## Release-signing trust policy
 
-The organization [Sigstore release-signing trust policy](SIGSTORE.md) records per-repository implementation and assessment status, exact artifact boundaries, signer-identity and verification expectations, and non-claims. This additional guidance does not alter the version-pinned control records above; update `control-ownership.json` when a mapped control changes at the compatibility baseline.
+The organization [release artifact signing and supply-chain trust policy](SIGSTORE.md) records per-repository implementation and assessment status, exact artifact boundaries, signer-identity and verification expectations, and non-claims. It also holds the accepted organization decision that native NuGet author signing is not required, with its residual risks and reconsideration triggers. This additional guidance does not alter the version-pinned control records above: a row that cites a product deferral record describes that product at its baseline release, and each product reconciles its record through the policy's reconciliation tracker. Update `control-ownership.json` when a mapped control changes at the compatibility baseline.
 
 ## Updating the map
 

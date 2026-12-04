@@ -165,6 +165,8 @@ AsiBackbone does **not** claim automatic compliance, regulatory certification, l
 
 Start with the organization **[Security Assurance Map](https://github.com/AsiBackbone/.github/blob/main/assurance/README.md)**, then follow the affected repository's `SECURITY.md`.
 
+Release artifacts follow the organization **[Release Artifact Signing and Supply-Chain Trust Policy](https://github.com/AsiBackbone/.github/blob/main/assurance/SIGSTORE.md)**. Each project's own release documentation stays authoritative for its signer identities and verification commands.
+
 ## Support AsiBackbone
 
 AsiBackbone is independently developed and maintained as an open-source organization. Sponsorship helps support documentation, learning resources, project maintenance, infrastructure, and continued development.

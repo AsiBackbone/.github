@@ -430,7 +430,7 @@ function ConvertTo-OwnershipMarkdown {
     $lines.Add('')
     $lines.Add('## Release-signing documentation routing')
     $lines.Add('')
-    $lines.Add('The organization [Sigstore release-signing trust policy](../assurance/SIGSTORE.md) owns the shared identity, verification, evidence and non-claim requirements. Each producing repository owns exact signer identifiers, release workflow behavior, release-specific bundles and consumer commands. This routing note does not change the topic owners in `ownership.json`; update that manifest and regenerate this page if the canonical owner changes.')
+    $lines.Add('The organization [release artifact signing and supply-chain trust policy](../assurance/SIGSTORE.md) owns the shared identity, verification, evidence and non-claim requirements, and the accepted organization decision on native NuGet author signing. Each producing repository owns exact signer identifiers, release workflow behavior, release-specific bundles and consumer commands, and reconciles its own signing decision records with that policy. This routing note does not change the topic owners in `ownership.json`; update that manifest and regenerate this page if the canonical owner changes.')
 
     return (($lines -join "`n") + "`n")
 }
