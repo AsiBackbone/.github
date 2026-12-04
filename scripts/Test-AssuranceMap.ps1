@@ -417,7 +417,7 @@ function ConvertTo-AssuranceMarkdown {
     $lines.Add('')
     $lines.Add('## Release-signing trust policy')
     $lines.Add('')
-    $lines.Add('The organization [Sigstore release-signing trust policy](SIGSTORE.md) records per-repository implementation and assessment status, exact artifact boundaries, signer-identity and verification expectations, and non-claims. This additional guidance does not alter the version-pinned control records above; update `control-ownership.json` when a mapped control changes at the compatibility baseline.')
+    $lines.Add('The organization [release artifact signing and supply-chain trust policy](SIGSTORE.md) records per-repository implementation and assessment status, exact artifact boundaries, signer-identity and verification expectations, and non-claims. It also holds the accepted organization decision that native NuGet author signing is not required, with its residual risks and reconsideration triggers. This additional guidance does not alter the version-pinned control records above: a row that cites a product deferral record describes that product at its baseline release, and each product reconciles its record through the policy''s reconciliation tracker. Update `control-ownership.json` when a mapped control changes at the compatibility baseline.')
     $lines.Add('')
 
     $lines.Add('## Updating the map')
