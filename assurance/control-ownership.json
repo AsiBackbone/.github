@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "reviewed": "2026-11-28",
+  "reviewed": "2026-12-13",
   "baselines": {
-    "netCoreApplicationTemplate": "2.11.12",
-    "asiBackbone": "7.5.6",
-    "referenceApplication": "1.0.4"
+    "netCoreApplicationTemplate": "2.11.15",
+    "asiBackbone": "7.5.7",
+    "referenceApplication": "1.0.6"
   },
   "controls": [
     {
