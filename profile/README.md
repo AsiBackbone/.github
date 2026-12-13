@@ -165,6 +165,8 @@ AsiBackbone does **not** claim automatic compliance, regulatory certification, l
 
 Start with the organization **[Security Assurance Map](https://github.com/AsiBackbone/.github/blob/main/assurance/README.md)**, then follow the affected repository's `SECURITY.md`.
 
+[How to read ZAP findings and suppressions](https://asibackbone.github.io/Learning/security/interpreting-passing-zap-gates-with-reviewed-suppressions.html) explains why a passing gate can include reviewed suppressions and lower-risk findings; use the [workflow summary](https://github.com/AsiBackbone/NetCoreApplicationTemplate/actions/runs/49010928848) to check the threshold, remaining findings, and rationale.
+
 Release artifacts follow the organization **[Release Artifact Signing and Supply-Chain Trust Policy](https://github.com/AsiBackbone/.github/blob/main/assurance/SIGSTORE.md)**. Each project's own release documentation stays authoritative for its signer identities and verification commands.
 
 ## Support AsiBackbone
