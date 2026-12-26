@@ -159,6 +159,20 @@
       "reviewCondition": "Revisit if the article moves or is renamed, or if the alert appears on any other page."
     },
     {
+      "id": "learning-useful-api-errors-article",
+      "ruleId": "90022",
+      "ruleName": "Application Error Disclosure",
+      "alertName": "Application Error Disclosure",
+      "risk": "Medium",
+      "disposition": "false-positive",
+      "urlRegex": "^https://asibackbone\\.github\\.io/Learning/articles/2026/useful-api-errors-without-exception-details\\.html$",
+      "evidenceRegex": "^Internal Server Error$",
+      "httpStatus": 200,
+      "rationale": "Run 51425349828 matched the HTTP 500 reason phrase quoted in the static API error tutorial. The article returned HTTP 200.",
+      "owner": "AsiBackbone/Learning",
+      "reviewCondition": "Revisit if the article moves, the quoted example changes, or the page stops serving static teaching content."
+    },
+    {
       "id": "learning-error-handling-article-debug",
       "ruleId": "10023",
       "ruleName": "Information Disclosure - Debug Error Messages",

@@ -114,8 +114,8 @@ The recorded baseline, by rule:
 | 10050 Retrieved from cache | Informational | platform-behavior | `.github` |
 | 10109 Modern web application | Informational | expected-behavior (API and coverage pages) | `.github` |
 | 10062 PII disclosure | High | false-positive (generated mutation-report identifiers) | `AsiBackbone` |
-| 90022 Application error disclosure | Medium | false-positive (one error-handling article) | `Learning` |
-| 10023 Debug error messages | Low | false-positive (the same article) | `Learning` |
+| 90022 Application error disclosure | Medium | false-positive (two error-handling articles quoting the HTTP 500 reason phrase) | `Learning` |
+| 10023 Debug error messages | Low | false-positive (centralized error handling article only) | `Learning` |
 | 2 Private IP disclosure | Low | false-positive (RFC 1918 examples) | `NetCoreApplicationTemplate`, `ReferenceApplication` |
 | 10027 Suspicious comments | Informational | false-positive (generated-content marker) | `asibackbone.github.io` |
 
