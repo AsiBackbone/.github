@@ -152,7 +152,21 @@ if ($SelfTest) {
         $selfTestFailures.Add("Self-test expected the recorded-baseline fixture to pass with every instance suppressed: $((Get-BlockingSummary -Findings $baselineFindings) -join '; ')")
     }
 
+    $learning = [pscustomobject]@{ id = 'learning'; url = 'https://asibackbone.github.io/Learning/' }
+    $articleUrl = $learning.url + 'articles/2026/useful-api-errors-without-exception-details.html'
+    $articleReport = New-Report @((New-Alert '90022' 2 'Application Error Disclosure' @((New-Instance $articleUrl 'Internal Server Error'))))
+    $articleOk = [pscustomobject]@{ method = 'GET'; url = $articleUrl; status = 200 }
+    $articleError = [pscustomobject]@{ method = 'GET'; url = $articleUrl; status = 500 }
+    $articleFindings = @(Get-TargetFindings -Target $learning -Report $articleReport -Inventory @($articleOk) -Dispositions $dispositions)
+    if ($articleFindings.Count -ne 1 -or $articleFindings[0].suppression -cne 'learning-useful-api-errors-article') {
+        $selfTestFailures.Add('Expected the quoted HTTP reason phrase on the API errors article to match its reviewed disposition.')
+    }
+
     $blockingFixtures = [ordered]@{
+        'the API errors article without a status' = @($learning, $articleReport, @())
+        'the API errors article returning 500' = @($learning, $articleReport, @($articleError))
+        'the API errors article with mixed statuses' = @($learning, $articleReport, @($articleOk, $articleError))
+        'different error evidence on the API errors article' = @($learning, (New-Report @((New-Alert '90022' 2 'Application Error Disclosure' @((New-Instance $articleUrl 'Internal Server Error: unexpected exception'))))), @($articleOk))
         'a new Medium rule' = @($landing, (New-Report @((New-Alert '10202' 2 'Absence of Anti-CSRF Tokens' @((New-Instance 'https://asibackbone.github.io/'))))), @())
         'a new High rule' = @($landing, (New-Report @((New-Alert '40012' 3 'Cross Site Scripting (Reflected)' @((New-Instance 'https://asibackbone.github.io/'))))), @())
         'a baselined rule at a higher risk' = @($landing, (New-Report @((New-Alert '10021' 2 'X-Content-Type-Options Header Missing' @((New-Instance 'https://asibackbone.github.io/'))))), @())
