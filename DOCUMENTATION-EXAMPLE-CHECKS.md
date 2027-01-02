@@ -57,7 +57,7 @@ The linked issue is where each decision is made. Update this table when a mainta
 | Repository | Decision | Coverage |
 | --- | --- | --- |
 | Learning | [Not decided](https://github.com/AsiBackbone/Learning/issues/593) | None |
-| AsiBackbone | [Not decided](https://github.com/AsiBackbone/AsiBackbone/issues/1027) | None |
+| AsiBackbone | [Adopted 2027-01-02](https://github.com/AsiBackbone/AsiBackbone/issues/1027) | Five pages, compiled but not run, in [AsiBackbone PR 1030](https://github.com/AsiBackbone/AsiBackbone/pull/1030) |
 | NetCoreApplicationTemplate | [Adopted 2027-01-01](https://github.com/AsiBackbone/NetCoreApplicationTemplate/issues/839) | Five articles on `release/3.0.0`, [listed in its publication checks](https://github.com/AsiBackbone/NetCoreApplicationTemplate/blob/7e80bde4c50614614e0bb4262107edaacb2e1f97/docs/articles/documentation-publication-checks.md#c-examples) |
 | ReferenceApplication | [Not decided](https://github.com/AsiBackbone/ReferenceApplication/issues/233) | None |
 | asibackbone.github.io | [Not decided](https://github.com/AsiBackbone/asibackbone.github.io/issues/66) | None; it has no C# examples |
