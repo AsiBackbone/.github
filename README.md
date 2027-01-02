@@ -34,6 +34,8 @@ The [documentation currency review](DOCUMENTATION-CURRENCY-REVIEW.md) records th
 
 The [repository file baseline](REPOSITORY-FILE-BASELINE.md) lists the contributor, maintainer, and repository-control files each project repository is expected to carry, where they live, and why some exist in only some repositories.
 
+The [documentation example checks](DOCUMENTATION-EXAMPLE-CHECKS.md) convention defines when a repository may call a documentation C# example tested, sets the security limits for running one in CI, and records which repositories have adopted a check.
+
 GitHub Actions dependencies are maintained by Dependabot and reviewed by dependency-review, CodeQL, zizmor, actionlint, and OpenSSF Scorecard workflows using immutable action pins.
 
 Organization-profile and community-guidance prose is licensed under CC BY 4.0. Validation scripts, workflows, and repository configuration are licensed under MIT. See [LICENSES.md](LICENSES.md), [LICENSE](LICENSE), and [LICENSE-CODE](LICENSE-CODE) for the complete boundary and trademark notice.

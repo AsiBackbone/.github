@@ -55,6 +55,8 @@ Several repositories document overlapping concepts. The [documentation ownership
 
 Before adding or expanding documentation, apply its [review rule](https://github.com/AsiBackbone/.github/blob/main/documentation/README.md#review-rule-for-new-documentation): if the content states behavior, an option, an API, a version, or a support boundary that another repository owns, link to that owner instead of restating it. State another project's current version only through the [compatibility matrix](https://github.com/AsiBackbone/.github/blob/main/compatibility/README.md), or tie it to a named release as a pinned snapshot. Keep existing useful summaries, linked to their canonical detail.
 
+If you describe a C# documentation example as tested, or add a CI check that runs one, follow the [documentation example checks](https://github.com/AsiBackbone/.github/blob/main/DOCUMENTATION-EXAMPLE-CHECKS.md) convention.
+
 ## Pull Requests
 
 Keep pull requests focused. Explain:
